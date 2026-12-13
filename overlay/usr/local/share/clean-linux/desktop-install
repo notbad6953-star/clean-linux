@@ -17,8 +17,7 @@ done
 if test -f "$root/usr/lib64/dri/libdril_dri.so" && ! test -e "$root/usr/lib64/dri/swrast_dri.so"; then
     ln -s libdril_dri.so "$root/usr/lib64/dri/swrast_dri.so"
 fi
-for path in /usr/bin/{Xorg,Xwayland,gnome-session,kgx,nautilus,gnome-software,flatpak} /usr/libexec/gdm-{wayland,x}-session; do
+for path in /usr/bin/{Xorg,Xwayland,kgx,nautilus,gnome-software,flatpak} /usr/libexec/gdm-{wayland,x}-session; do
     test -x "$root$path" || { echo "Missing $path"; exit 1; }
 done
-for path in /usr/share/{xsessions/gnome,wayland-sessions/gnome-wayland}.desktop; do test -s "$root$path"; done
-echo 'desktop essentials and both GNOME sessions staged'
+echo 'Desktop essentials staged'

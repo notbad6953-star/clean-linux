@@ -18,7 +18,9 @@ An independent desktop experiment built around the archived Clear Linux 43800 ba
 
 Firefox is available through Clean Linux Hello or `cpm install firefox` via Flathub on installed desktops. This requires internet access.
 
-The installer offers GNOME, KDE Plasma, Xfce, niri, MangoWM and a minimal profile. The tests exercise profile selection. Booting each desktop, GPU compatibility and Windows game performance need separate hardware validation.
+The installer defaults to KDE Plasma. Xfce, niri and MangoWM are also available. Each desktop requires internet access. Minimal provides an offline text login. If the desktop download fails, sign in at the console and follow the retry instructions.
+
+GNOME is excluded from the installed session list. The live environment and GDM greeter still depend on GNOME components. The tests exercise profile selection. Booting each desktop, GPU compatibility and Windows game performance need separate hardware validation.
 
 ## Run the tests
 

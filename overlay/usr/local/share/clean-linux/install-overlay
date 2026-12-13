@@ -30,9 +30,9 @@ log="$target/var/lib/clean-install/install.log"
 chmod 644 "$report"
 touch "$log"
 chmod 600 "$log"
-choice=gnome
+choice=plasma
 if test -r /run/clean-install-choice; then choice=$(cat /run/clean-install-choice); fi
-case "$choice" in minimal|gnome|plasma|niri|mango|xfce) ;; *) choice=gnome ;; esac
+case "$choice" in minimal|plasma|niri|mango|xfce) ;; *) echo 'Invalid desktop selection' >&2; exit 1 ;; esac
 echo "selected $choice" >> "$report"
 if test "$choice" != minimal; then
     if ! /bin/bash "$src/desktop-install" "$target" >> "$log" 2>&1; then
@@ -49,19 +49,17 @@ else
     exit 1
 fi
 if test -f /run/clean-install-packs; then install -m644 /run/clean-install-packs "$target/var/lib/clean-install/packs"; fi
-if test "$choice" = minimal; then
-    mkdir -p "$target/etc/systemd/system"
-    ln -sfn /usr/lib/systemd/system/multi-user.target "$target/etc/systemd/system/default.target"
-elif test "$choice" != gnome; then
+if test "$choice" != minimal; then
     echo "Installing $choice with Clean Package Manager"
     if "$src/desktop-target" "$target" "$choice" >> "$log" 2>&1; then
         echo "installed $choice" >> "$report"
-        /usr/bin/python3 -I "$src/finish.py" "$target" "$choice" >> "$log" 2>&1 || echo "select at login" >> "$report"
     else
         echo "retry $choice" >> "$report"
-        echo "Desktop download incomplete. Use Clean Linux Hello to retry."
+        echo "Desktop download incomplete. At the text login run sudo cpm desktop install $choice and reboot."
+        choice=retry-$choice
     fi
 fi
+/usr/bin/python3 -I "$src/finish.py" "$target" "$choice" >> "$log" 2>&1
 if test "$choice" = minimal || { ! test -s /run/clean-install-packs || ! grep -q '[a-z]' /run/clean-install-packs; }; then
     rm -f "$target/usr/share/xdg/autostart/clean-linux-hello.desktop"
 fi

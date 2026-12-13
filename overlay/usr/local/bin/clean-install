@@ -2,10 +2,9 @@
 import fcntl, os, subprocess, sys
 from pathlib import Path
 items=[
- ('gnome','GNOME','Wayland and Xorg · Files, Software and Console','Offline','No extra space'),
- ('plasma','KDE Plasma','Customizable panels, Dolphin and Konsole','1.05 GB','4.48 GB'),
+ ('plasma','KDE Plasma','Wayland · Dolphin and Konsole','1.05 GB','4.48 GB'),
  ('xfce','XFCE','Lightweight X11 desktop with Thunar','560 MB','2.54 GB'),
- ('niri','Niri','Scrollable tiling on Wayland','480 MB','2.04 GB'),
+ ('niri','Niri','Wayland · Scrollable tiling','480 MB','2.04 GB'),
  ('mango','MangoWM','Dynamic tiling and numbered tags','470 MB','2.01 GB'),
  ('minimal','Minimal','Console only · No graphical desktop','Offline','No extra space')]
 choice=Path('/run/clean-install-choice')
@@ -86,7 +85,7 @@ class Installer(Gtk.Window):
             if art.exists():h.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(art),88,49,True)))
             text.add(label(name,'name'));text.add(label(info,'note'))
             h.pack_start(text,True,True,8)
-            h.pack_end(label(size+(' download' if k not in ('gnome','minimal') else ' · Included'),'note'),False,False,0)
+            h.pack_end(label(size+(' download' if k!='minimal' else ' · Included'),'note'),False,False,0)
             row.add(h);self.buttons.append(row);box.add(row)
             row.connect('toggled',self.select,k,name,space)
         self.packs={}
@@ -115,8 +114,7 @@ class Installer(Gtk.Window):
         if key=='minimal':
             self.summary.set_text('Starts at a text login. Default desktop bundles are omitted. Review additional bundles in disk setup.')
             return
-        self.summary.set_text('Select GNOME on Wayland or GNOME on Xorg from the gear menu at login. Konsole is included with Plasma.' if key=='gnome' else
-            f'{name} needs internet and about {space} extra disk space. GNOME stays available if the download fails. Allow 7 GB beyond the base system.')
+        self.summary.set_text(f'{name} requires internet and about {space} extra disk space. If the download fails, you can retry from a text login.')
     def proceed(self,*_):
         try:
             subprocess.run(['/usr/bin/pkexec','/usr/local/bin/clean-install','--save',self.key,*[k for k,b in self.packs.items() if b.get_active()]],check=True)

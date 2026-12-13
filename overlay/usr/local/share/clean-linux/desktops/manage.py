@@ -76,6 +76,19 @@ def download(refs):
         call(exe,'copy','--from','https://cache.nixos.org',*refs)
     call(exe.with_name('nix-store'),'--check-validity',*refs)
 
+def resume_graphical_login(root):
+    # Only undo the text login forced by a failed desktop download.
+    marker = root/'etc/issue.d/clean-desktop.issue'
+    if not marker.is_file():
+        return
+    link = root/'etc/systemd/system/default.target'
+    if link.is_symlink() and link.readlink() == P('/usr/lib/systemd/system/multi-user.target'):
+        tmp = link.with_name('.clean-graphical.target')
+        tmp.symlink_to('/usr/lib/systemd/system/graphical.target')
+        tmp.replace(link)
+    marker.unlink()
+
+
 def main():
     p=argparse.ArgumentParser(prog='cpm desktop')
     p.add_argument('action',choices=['install','remove','list','help'],default='list',nargs='?')
@@ -92,12 +105,15 @@ def main():
     lock=os.open('/run/clean-desktops.lock',os.O_RDWR|os.O_CREAT,0o600)
     fcntl.flock(lock,fcntl.LOCK_EX)
     if args.action=='remove':
+        if session(k).exists() and not any(session(other).exists() for other in names if other != k):
+            raise SystemExit('Install another desktop before disabling your last session.')
         session(k).unlink(missing_ok=True)
         integration(k,True)
         print('Disabled. Downloaded packages are retained for reuse.')
         return
     download(paths[k])
     register(k)
+    resume_graphical_login(P('/'))
     print('Installed. Reboot, select your account and use the gear menu before signing in.')
 if __name__=='__main__':
     try: main()

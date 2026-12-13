@@ -119,14 +119,14 @@ class Hello(Gtk.Window):
                     key=line[6:]
                     folder='xsessions' if key=='xfce' else 'wayland-sessions'
                     if not Path('/usr/share',folder,'clean-'+key+'.desktop').exists():
-                        self.row(box,'Desktop download incomplete','GNOME is available. Connect to the internet and retry '+key+'.',
+                        self.row(box,'Desktop download incomplete','Connect to the internet and retry '+key+'.',
                                  'Retry install',lambda key=key:self.desktop_action('install',key))
                 if line=='su1 failed':
                     box.pack_start(label('Security Update 1 was not applied. See /var/lib/clean-install/install.log and the SU1 guide.', 'item-note'),False,False,0)
         self.row(box, "Desktop settings", "Set your display scale, keyboard, sound and power preferences.",
                  "Open settings", lambda: self.launch(["gnome-control-center"]))
         if Path("/var/lib/clr-installer/offline-content").is_dir():
-            self.row(box, "Install Clean Linux", "Choose GNOME, KDE Plasma, XFCE, Niri or MangoWM before disk setup.",
+            self.row(box, "Install Clean Linux", "Choose KDE Plasma, XFCE, Niri, MangoWM or Minimal before disk setup.",
                      "Choose desktop", lambda: self.launch(["gtk-launch", "clr-installer-gui"]))
         self.row(box, "Update optional apps", "Check the Flatpaks and graphics runtimes installed for your user.",
                  "Update apps", lambda: self.job("Updating apps", [["/usr/local/bin/cpm", "update", "--apps-only"]]))
@@ -190,7 +190,7 @@ class Hello(Gtk.Window):
 
     def desktops(self, box):
         box.pack_start(label("Choose a desktop", "heading"), False, False, 0)
-        box.pack_start(label("GNOME supports Wayland and Xorg. Sign out, choose your account, then use the gear menu to change sessions. Hardware can limit the choices. Additional desktops require a download.", "item-note"), False, False, 0)
+        box.pack_start(label("KDE Plasma, Niri and MangoWM use Wayland. XFCE uses X11. Sign out, choose your account, then use the gear menu to change sessions. Hardware can limit the choices. Additional desktops require a download.", "item-note"), False, False, 0)
         for key, title, desc in [
             ("plasma", "KDE Plasma 6", "Wayland · Customizable panels, Dolphin and Konsole"),
             ("xfce", "XFCE 4.20", "X11 · Lightweight desktop with Thunar"),
