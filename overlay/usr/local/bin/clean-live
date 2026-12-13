@@ -1,5 +1,12 @@
 #!/bin/bash
 set -eu
 [[ $(id -un) == clrlinux && $(tty) == /dev/tty1 && -z ${DISPLAY:-} ]] || exit 1
+# The vendor schema cache service runs only under graphical.target.
+# Use a per-login cache and leave the read-only system defaults alone.
+export GSETTINGS_SCHEMA_DIR="${XDG_RUNTIME_DIR:?}/clean-schemas"
+mkdir -p -m 700 "$GSETTINGS_SCHEMA_DIR"
+/usr/bin/glib-compile-schemas --targetdir="$GSETTINGS_SCHEMA_DIR" /usr/share/glib-2.0/schemas
+test -s "$GSETTINGS_SCHEMA_DIR/gschemas.compiled"
+export GIO_USE_VFS=local
 export GDK_BACKEND=x11 GDK_GL=disable CLEAN_BASIC_GRAPHICS=1
 exec /usr/bin/startx /usr/bin/xterm -geometry 88x12+12+12 -T Clean-Linux-authentication -e /usr/bin/dbus-run-session /usr/local/bin/clean-install -- /usr/bin/Xorg :0 vt1 -keeptty -nolisten tcp -extension GLX
