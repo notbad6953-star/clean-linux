@@ -86,7 +86,7 @@ def rollback():
 def system(action,*names):
     if CACHE.is_dir() and action in {"bundle-add","bundle-remove"}:
         print("Live session. Applying this selection to the next installation.",flush=True)
-        run("sudo","/usr/bin/python3",str(LOCAL.parent/"selection.py"),action,*names)
+        run("pkexec","/usr/bin/python3","-I",str(LOCAL.parent/"selection.py"),action,*names)
         return True
     if not FEED.exists() and action in {"bundle-add","bundle-remove"}:
         unsupported = set(names) - catalog().keys()

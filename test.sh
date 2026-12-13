@@ -17,3 +17,4 @@ PY
 for script in *.sh; do bash -n "$script"; done
 python3 test-profile.py
 bash check.sh
+bash test-media.sh

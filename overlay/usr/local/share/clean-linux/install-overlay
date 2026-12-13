@@ -65,4 +65,6 @@ fi
 if test "$choice" = minimal || { ! test -s /run/clean-install-packs || ! grep -q '[a-z]' /run/clean-install-packs; }; then
     rm -f "$target/usr/share/xdg/autostart/clean-linux-hello.desktop"
 fi
+/bin/bash "$src/secure-target" "$target" >> "$log" 2>&1 || { echo "security checks failed" >> "$report"; exit 1; }
+echo "target identity and privilege checks passed" >> "$report"
 cat "$report"

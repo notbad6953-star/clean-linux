@@ -1,0 +1,78 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+d=$(mktemp -d)
+trap 'rm -rf -- "$d"' EXIT
+a=overlay/usr/local/share/clean-linux
+root=$d/live
+mkdir -p "$root"/{etc/gdm,usr/bin,usr/share/firefox-stub,var/lib/dbus}
+printf 'clrlinux::1:0:99999:7:::\nroot:!:::::::\n' > "$root/etc/shadow"
+printf 'wheel:x:10:clrlinux\nwheelnopw:x:12:clrlinux\n' > "$root/etc/group"
+touch "$root/usr/bin/"{sudo,Xorg}
+chmod 4755 "$root/usr/bin/"{sudo,Xorg}
+python3 tools/media-password.py "$d/secret" > "$d/live.hash"
+[[ $(stat -c %a "$d/secret") == 600 ]]
+sed 's|< /live.hash|< "$d/live.hash"|' tools/live-init.sh > "$d/run"
+shell_trap() { exit 1; }
+source "$d/run"
+[[ ! -u "$root/usr/bin/Xorg" && ! -u "$root/usr/bin/sudo" ]]
+[[ $(readlink "$root/etc/systemd/system/sshd.socket") == /dev/null ]]
+grep -qx 'AutomaticLoginEnable=False' "$root/etc/gdm/custom.conf"
+grep -Fq "clrlinux:$(cat "$d/live.hash"):" "$root/etc/shadow"
+[[ ! -d "$root/usr/share/firefox-stub" ]]
+printf 'invalid\n' > "$d/live.hash"
+if secure_live "$root"; then exit 1; fi
+mkdir -p "$root/usr/share/clear"
+echo 43800 > "$root/usr/share/clear/version"
+if bash "$a/secure-target" "$root" 2>/dev/null; then exit 1; fi
+printf 'root:!:::::::\n' > "$root/etc/shadow"
+printf 'wheel:x:10:owner\n' > "$root/etc/group"
+printf 'AutomaticLoginEnable=True\n' > "$root/etc/gdm/custom.conf"
+for n in 1 2; do
+    target=$d/install$n
+    cp -a "$root" "$target"
+    echo shared > "$target/etc/machine-id"
+    ln -s /etc/machine-id "$target/var/lib/dbus/machine-id"
+    chmod 4755 "$target/usr/bin/Xorg"
+    bash "$a/secure-target" "$target"
+    [[ ! -u "$target/usr/bin/Xorg" && ! -s "$target/etc/machine-id" && ! -L "$target/var/lib/dbus/machine-id" ]]
+    [[ ! -s "$target/etc/gdm/custom.conf" ]]
+done
+python3 tools/media-password.py "$d/recovery" --recovery > "$d/recovery.hash"
+bash rescue/authenticate "$d/recovery.hash" < "$d/recovery"
+if bash rescue/authenticate "$d/recovery.hash" <<< wrong; then exit 1; fi
+if bash rescue/authenticate "$d/no-such-file" </dev/null 2>/dev/null; then exit 1; fi
+python3 -B - "$d" <<'PY'
+import hashlib, runpy, sys
+from pathlib import Path
+import json
+kernel = runpy.run_path('overlay/usr/local/share/clean-linux/alpha/kernel.py')
+record = json.loads((kernel['here'] / 'validity.json').read_text())
+kernel['verify_snapshot'](record['start'])
+for when in (record['start'] - 1, record['end']):
+    try:
+        kernel['verify_snapshot'](when)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Expired or future snapshot accepted')
+d = Path(sys.argv[1])
+split = runpy.run_path('tools/split-media.py')['split']
+for length in (1, 13, 26, 37, 1050000):
+    image = d / 'sample.iso'
+    image.write_bytes(b'x' * length)
+    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    parts = d / str(length)
+    limit = 13 if length < 100 else 1048801
+    split(image, parts, digest, limit)
+    pieces = sorted(parts.glob('*.part*'))
+    assert all(p.stat().st_size <= limit for p in pieces)
+    assert b''.join(p.read_bytes() for p in pieces) == image.read_bytes()
+try:
+    split(image, d/'invalid', '0'*64)
+except ValueError:
+    assert not (d/'invalid').exists()
+else:
+    raise AssertionError('Accepted incorrect hash')
+PY
+echo 'Media hardening tests passed'

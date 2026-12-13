@@ -2,7 +2,7 @@
 import fcntl, os, subprocess, sys
 from pathlib import Path
 items=[
- ('gnome','GNOME','Wayland and Xorg · Firefox, Files, Software and Console','Offline','No extra space'),
+ ('gnome','GNOME','Wayland and Xorg · Files, Software and Console','Offline','No extra space'),
  ('plasma','KDE Plasma','Customizable panels, Dolphin and Konsole','1.05 GB','4.48 GB'),
  ('xfce','XFCE','Lightweight X11 desktop with Thunar','560 MB','2.54 GB'),
  ('niri','Niri','Scrollable tiling on Wayland','480 MB','2.04 GB'),
@@ -15,7 +15,7 @@ if len(sys.argv)>1 and sys.argv[1]=='--save':
     if os.geteuid() or len(sys.argv)<3 or sys.argv[2] not in {r[0] for r in items}:
         sys.exit(2)
     packs=sys.argv[3:]
-    if set(packs)-{'gaming','creative','development','desktop','proton','terminal'} or (sys.argv[2]=='minimal' and packs):sys.exit(2)
+    if set(packs)-{'browser','gaming','creative','development','desktop','proton','terminal'} or (sys.argv[2]=='minimal' and packs):sys.exit(2)
     with profile.with_suffix('.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         text=profile.read_text()
@@ -91,7 +91,7 @@ class Installer(Gtk.Window):
             row.connect('toggled',self.select,k,name,space)
         self.packs={}
         panel=Gtk.Box(spacing=10)
-        for key,name in [('terminal','Konsole'),('gaming','Steam + Bottles'),('proton','ProtonPlus'),('development','Development'),('creative','Creative'),('desktop','Utilities')]:
+        for key,name in [('browser','Firefox via Flathub'),('terminal','Konsole'),('gaming','Steam + Bottles'),('proton','ProtonPlus'),('development','Development'),('creative','Creative'),('desktop','Utilities')]:
             btn=Gtk.CheckButton(label=name);panel.add(btn);self.packs[key]=btn
         box.add(label('Optional software  ·  Review on first login  ·  Requires internet','note'))
         box.add(panel)
@@ -119,7 +119,7 @@ class Installer(Gtk.Window):
             f'{name} needs internet and about {space} extra disk space. GNOME stays available if the download fails. Allow 7 GB beyond the base system.')
     def proceed(self,*_):
         try:
-            subprocess.run(['/usr/bin/sudo','-n','/usr/local/bin/clean-install','--save',self.key,*[k for k,b in self.packs.items() if b.get_active()]],check=True)
+            subprocess.run(['/usr/bin/pkexec','/usr/local/bin/clean-install','--save',self.key,*[k for k,b in self.packs.items() if b.get_active()]],check=True)
             self.child=subprocess.Popen(['/usr/bin/pkexec','/usr/bin/clr-installer-gui','--swupd-url=file:///home/update/www','--swupd-skip-optional'])
         except (OSError,subprocess.CalledProcessError) as e:
             self.summary.set_text('Cannot open the installer. Start from the Clean Linux live desktop. '+str(e));return
