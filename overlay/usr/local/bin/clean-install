@@ -4,6 +4,7 @@ from pathlib import Path
 items=[
  ('plasma','KDE Plasma','Wayland · Dolphin and Konsole','1.05 GB','4.48 GB'),
  ('xfce','XFCE','Lightweight X11 desktop with Thunar','560 MB','2.54 GB'),
+ ('hyprland','Hyprland','Wayland · Dynamic tiling, Waybar and Foot','534 MiB','2.13 GiB'),
  ('niri','Niri','Wayland · Scrollable tiling','480 MB','2.04 GB'),
  ('mango','MangoWM','Dynamic tiling and numbered tags','470 MB','2.01 GB'),
  ('minimal','Minimal','Console only · No graphical desktop','Offline','No extra space')]
@@ -61,7 +62,7 @@ def column(gap):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=gap)
 class Installer(Gtk.Window):
     def __init__(self):
         super().__init__(title='Install Clean Linux')
-        self.set_default_size(860,715)
+        self.set_default_size(860,750)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.connect('destroy',lambda *_:Gtk.main_quit())
         outer=column(0); self.add(outer)

@@ -21,7 +21,7 @@ src=/usr/local/share/clean-linux
 cp -a "$src/alpha" "$src/su1" "$target$src/"
 install -Dm644 /usr/share/applications/clean-settings.desktop "$target/usr/share/applications/clean-settings.desktop"
 install -d -m755 "$target$src/desktops"
-install -m644 "$src"/desktops/*.py "$src"/desktops/*.json "$src"/desktops/*.kdl "$src"/desktops/*.conf "$target$src/desktops/"
+install -m644 "$src"/desktops/*.py "$src"/desktops/*.json "$src"/desktops/*.lua "$src"/desktops/*.kdl "$src"/desktops/*.conf "$target$src/desktops/"
 install -m755 "$src/desktops/start" "$target$src/desktops/"
 install -d -m755 "$target/var/lib/clean-install"
 report="$target/var/lib/clean-install/result"
@@ -32,7 +32,7 @@ touch "$log"
 chmod 600 "$log"
 choice=plasma
 if test -r /run/clean-install-choice; then choice=$(cat /run/clean-install-choice); fi
-case "$choice" in minimal|plasma|niri|mango|xfce) ;; *) echo 'Invalid desktop selection' >&2; exit 1 ;; esac
+case "$choice" in minimal|plasma|niri|hyprland|mango|xfce) ;; *) echo 'Invalid desktop selection' >&2; exit 1 ;; esac
 echo "selected $choice" >> "$report"
 if test "$choice" != minimal; then
     if ! /bin/bash "$src/desktop-install" "$target" >> "$log" 2>&1; then

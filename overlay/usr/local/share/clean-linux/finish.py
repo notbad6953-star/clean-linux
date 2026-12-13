@@ -1,7 +1,7 @@
 import configparser,os,re,sys
 from pathlib import Path
 def set_session(root,key):
-    if key not in ('plasma','niri','mango','xfce'):raise ValueError(key)
+    if key not in ('plasma','niri','hyprland','mango','xfce'):raise ValueError(key)
     session='clean-'+key
     where='xsessions' if key=='xfce' else 'wayland-sessions'
     if not (root/'usr/share'/where/(session+'.desktop')).is_file():raise ValueError('Unregistered session')
@@ -31,7 +31,7 @@ def finish(root, key):
     retry = key.startswith('retry-')
     if retry:
         requested = key.removeprefix('retry-')
-        if requested not in ('plasma','niri','mango','xfce'):
+        if requested not in ('plasma','niri','hyprland','mango','xfce'):
             raise ValueError('Invalid retry profile')
     elif key != 'minimal':
         set_session(root, key)

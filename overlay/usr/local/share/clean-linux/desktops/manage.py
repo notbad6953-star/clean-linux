@@ -3,6 +3,7 @@ from pathlib import Path as P
 base=P(__file__).resolve().parent
 paths=json.loads((base/'paths.json').read_text())
 names={'plasma':('KDE Plasma','KDE','startplasma-wayland'),'xfce':('XFCE','XFCE','startxfce4'),
+       'hyprland':('Hyprland','Hyprland','start-hyprland'),
        'mango':('MangoWM','mango;wlroots','mango'),'niri':('Niri','niri','niri')}
 nix=P('/nix')
 exe=nix/'store/xlg2s2hdngc2gjb6kfwac1g7b4q2pcg5-nix-2.28.3/bin/nix'
@@ -28,11 +29,16 @@ def bootstrap():
         (nix/'.ready').touch()
 def integration(k,remove=False):
     # Export only session-specific systemd and D-Bus entries, leaving vendor files intact.
-    if k not in ('plasma','xfce'):return
+    if k == 'hyprland':
+        prefixes = ('hyprland-', 'hyprpolkitagent.', 'org.hyprland.', 'xdg-desktop-portal-hyprland.', 'org.freedesktop.impl.portal.desktop.hyprland.')
+    elif k in ('plasma','xfce'):
+        prefixes = ('plasma-','kde-','org.kde.','org.xfce.','xfce','xfconf','thunar')
+    else:
+        return
     for root in map(P, paths[k]):
         for d in ['share/systemd/user','lib/systemd/user','share/dbus-1/services']:
             for src in (root/d).glob('*'):
-                if not src.is_file() or not src.name.lower().startswith(('plasma-','kde-','org.kde.','org.xfce.','xfce','xfconf','thunar')):continue
+                if not src.is_file() or not src.name.lower().startswith(prefixes):continue
                 rel='dbus-1/services' if 'dbus-1' in d else 'systemd/user'
                 dest=P('/usr/local/share')/rel/src.name
                 if remove:

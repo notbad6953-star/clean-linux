@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 blocked = set(Path('tools/private-inputs.txt').read_text().splitlines())
-suffixes = {'.py', '.in', '.sh', '.kdl', '.conf', '.c', '.nix', '.json',
+suffixes = {'.py', '.in', '.sh', '.lua', '.kdl', '.conf', '.c', '.nix', '.json',
             '.desktop', '.list', '.yml', '.yaml', '.md', '.txt', '.svg'}
 entries = subprocess.check_output(['git', 'ls-files', '--stage', '-z']).split(b'\0')
 for row in filter(None, entries):

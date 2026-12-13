@@ -21,7 +21,7 @@ for r in roots:
         env['GBM_BACKENDS_PATH']=str(r/'lib/gbm')
         env['GBM_BACKEND']='dri'
         env['__GLX_VENDOR_LIBRARY_NAME']='mesa'
-env['XDG_CURRENT_DESKTOP']={'plasma':'KDE','xfce':'XFCE','mango':'mango:wlroots','niri':'niri'}[k]
+env['XDG_CURRENT_DESKTOP']={'plasma':'KDE','xfce':'XFCE','hyprland':'Hyprland','mango':'mango:wlroots','niri':'niri'}[k]
 conf=P(env.get('XDG_CONFIG_HOME',P.home()/'.config'))
 def run(*args):os.execvp(args[0],args)
 if k=='plasma':
@@ -36,6 +36,15 @@ if k=='plasma':
 if k=='xfce':
     env['XDG_MENU_PREFIX']='xfce-'
     run('startxfce4')
+if k=='hyprland':
+    env['XDG_SESSION_TYPE']='wayland'
+    env['XDG_SESSION_DESKTOP']='Hyprland'
+    subprocess.run(['systemctl','--user','daemon-reload'],check=False)
+    # Mesa comes from this session's pinned store paths.
+    args=['--no-nixgl']
+    if not any((conf/'hypr'/name).is_file() for name in ('hyprland.lua','hyprland.conf')):
+        args.extend(['--','--config',str(base/'hyprland.lua')])
+    run('start-hyprland',*args)
 if k=='niri':
     args=[] if (conf/'niri/config.kdl').exists() else ['-c',str(base/'niri.kdl')]
     run('niri','--session',*args)
