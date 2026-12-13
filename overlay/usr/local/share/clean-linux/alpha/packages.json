@@ -1,0 +1,68 @@
+{
+  "linux-base-7.3.4+deb13-amd64": {
+    "Version": "7.3.4-1~bpo13+1",
+    "Filename": "pool/main/l/linux/linux-base-7.3.4+deb13-amd64_7.3.4-1~bpo13+1_amd64.deb",
+    "SHA256": "5663505495b5c90be94af42105c7b28629802516779102dac48d5a00cc00fccf",
+    "Size": "1077476"
+  },
+  "linux-modules-7.3.4+deb13-amd64": {
+    "Version": "7.3.4-1~bpo13+1",
+    "Filename": "pool/main/l/linux/linux-modules-7.3.4+deb13-amd64_7.3.4-1~bpo13+1_amd64.deb",
+    "SHA256": "b3ea01922c9f133767a83cf6891c19b3693858ded617bf22d1e34f95382c08ea",
+    "Size": "106862204"
+  },
+  "linux-binary-7.3.4+deb13-amd64": {
+    "Version": "7.3.4-1~bpo13+1",
+    "Filename": "pool/main/l/linux-signed-amd64/linux-binary-7.3.4+deb13-amd64_7.3.4-1~bpo13+1_amd64.deb",
+    "SHA256": "7e3248d03a84dcdda88c567aa8c4038f2e7795d2dd167b112c56f8901b6f513f",
+    "Size": "14138336"
+  },
+  "firmware-amd-graphics": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-amd-graphics_20260916-1~bpo13+1_all.deb",
+    "SHA256": "82d5a5c35305962afec49867759df464f5745ba08931a2e1306f6ea23295bdd2",
+    "Size": "16900480"
+  },
+  "firmware-atheros": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-atheros_20260916-1~bpo13+1_all.deb",
+    "SHA256": "d31018c653f66062c073f65f1c9544debdd35389fb36623c265c332e7b1bd388",
+    "Size": "39622840"
+  },
+  "firmware-intel-graphics": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-intel-graphics_20260916-1~bpo13+1_all.deb",
+    "SHA256": "29c0d842953540376e45b2d07165ea7d4ef714e24facff2bc91f27c758eaf4e3",
+    "Size": "8053940"
+  },
+  "firmware-iwlwifi": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-iwlwifi_20260916-1~bpo13+1_all.deb",
+    "SHA256": "1491bb876ae2653f1476cb3e53113c64d9e7ca0f8dc8eacf1394859d57021009",
+    "Size": "25730076"
+  },
+  "firmware-mediatek": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-mediatek_20260916-1~bpo13+1_all.deb",
+    "SHA256": "0a6ca300ff6666405bf2167ec5e89f576ee1862ba3c76b660abc422747dd6d46",
+    "Size": "34800220"
+  },
+  "firmware-misc-nonfree": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-misc-nonfree_20260916-1~bpo13+1_all.deb",
+    "SHA256": "54738a9def72fbd381ded4bf6d91c77cb8f25d037debd4675cc75a569c21a8e6",
+    "Size": "5815628"
+  },
+  "firmware-nvidia-graphics": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-nvidia-graphics_20260916-1~bpo13+1_all.deb",
+    "SHA256": "58bb5019aaa64e14b9595db1b20dabfe73070dc8e9128bf017d0150fc76efa57",
+    "Size": "104177728"
+  },
+  "firmware-realtek": {
+    "Version": "20260916-1~bpo13+1",
+    "Filename": "pool/non-free-firmware/f/firmware-nonfree/firmware-realtek_20260916-1~bpo13+1_all.deb",
+    "SHA256": "5f6a455b7bac2b4bb1259b0b9eced6a0811b0eb816d54b88a05d4d756e2b363d",
+    "Size": "4020688"
+  }
+}

@@ -1,0 +1,139 @@
+#!/usr/bin/python3 -I
+import fcntl, os, subprocess, sys
+from pathlib import Path
+items=[
+ ('gnome','GNOME','Wayland and Xorg · Firefox, Files, Software and Console','Offline','No extra space'),
+ ('plasma','KDE Plasma','Customizable panels, Dolphin and Konsole','1.05 GB','4.48 GB'),
+ ('xfce','XFCE','Lightweight X11 desktop with Thunar','560 MB','2.54 GB'),
+ ('niri','Niri','Scrollable tiling on Wayland','480 MB','2.04 GB'),
+ ('mango','MangoWM','Dynamic tiling and numbered tags','470 MB','2.01 GB'),
+ ('minimal','Minimal','Console only · No graphical desktop','Offline','No extra space')]
+choice=Path('/run/clean-install-choice')
+profile=Path('/var/lib/clr-installer/clr-installer.yaml')
+if len(sys.argv)>1 and sys.argv[1]=='--save':
+    import re, json
+    if os.geteuid() or len(sys.argv)<3 or sys.argv[2] not in {r[0] for r in items}:
+        sys.exit(2)
+    packs=sys.argv[3:]
+    if set(packs)-{'gaming','creative','development','desktop','proton','terminal'} or (sys.argv[2]=='minimal' and packs):sys.exit(2)
+    with profile.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        text=profile.read_text()
+        if 'install-overlay' not in text:sys.exit('Missing installer hook')
+        match=re.search(r'^bundles: \[([^\]]*)\]$',text,re.M)
+        if not match:sys.exit('Unexpected installer profile')
+        state=Path('/run/clean-install-managed')
+        standard=set(Path('/usr/local/share/clean-linux/desktop.list').read_text().split())-{'os-core','os-core-update'}
+        added=set(state.read_text().split()) if state.exists() else standard
+        selected={x.strip() for x in match[1].split(',')}-added-{'desktop-autostart'}
+        minimal={'python3-basic','sysadmin-basic','NetworkManager-basic','sudo','curl-basic','gnupg-basic','storage-utils','linux-firmware-wifi'}
+        required=minimal if sys.argv[2]=='minimal' else standard
+        state.write_text(' '.join(sorted(required-selected)))
+        selected|=required
+        new=text[:match.start()]+'bundles: ['+', '.join(sorted(selected))+']'+text[match.end():]
+        tmp=profile.with_suffix('.new')
+        tmp.write_text(new);tmp.chmod(0o644);tmp.replace(profile)
+        for dest,data in ((choice,sys.argv[2]),(Path('/run/clean-install-packs'),' '.join(packs))):
+            tmp=dest.with_suffix('.tmp')
+            tmp.write_text(data+'\n');tmp.chmod(0o644);tmp.replace(dest)
+    sys.exit()
+import gi
+gi.require_version('Gtk','3.0')
+gi.require_version('Gdk','3.0')
+from gi.repository import Gtk,Gdk,GLib,GdkPixbuf
+css=Gtk.CssProvider()
+css.load_from_data(b"""
+.banner {background:#103b40;color:#f5ffff;padding:20px 26px;}
+.titletext {font-size:24px;font-weight:bold;}
+.brand {color:#8ae5cf;font-size:11px;letter-spacing:2px;font-weight:bold;}
+.item {border:1px solid alpha(currentColor,0.2);border-radius:8px;padding:6px 12px;}
+.item:hover {background:alpha(#47bba9,0.1);}
+.item.active {background:alpha(#47bba9,0.16);border-color:#299585;}
+.name {font-size:16px;font-weight:bold;}
+.note {font-size:13px;opacity:0.84;}
+.next {background:#12695e;color:white;font-weight:bold;padding:8px 16px;}
+""")
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+def label(text,style):
+    w=Gtk.Label(label=text,xalign=0)
+    w.get_style_context().add_class(style)
+    return w
+def column(gap):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=gap)
+class Installer(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='Install Clean Linux')
+        self.set_default_size(860,715)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.connect('destroy',lambda *_:Gtk.main_quit())
+        outer=column(0); self.add(outer)
+        banner=column(6); banner.get_style_context().add_class('banner')
+        banner.add(label('CLEAN LINUX    /    INSTALLATION','brand'))
+        banner.add(label('Choose your desktop','titletext'))
+        banner.add(label('Next you’ll choose a disk and create your account. No disk changes happen here.','note'))
+        outer.add(banner)
+        scroll=Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        outer.pack_start(scroll,True,True,0)
+        box=column(5);box.set_border_width(14);scroll.add(box)
+        self.buttons=[]
+        self.summary=label('','note');self.summary.set_line_wrap(True)
+        for k,name,info,size,space in items:
+            row=Gtk.RadioButton.new_from_widget(self.buttons[0] if self.buttons else None)
+            row.get_style_context().add_class('item')
+            row.set_mode(True)
+            h=Gtk.Box(spacing=10); text=column(2)
+            art=Path('/usr/local/share/clean-linux/alpha')/(k+'.svg')
+            if art.exists():h.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(art),88,49,True)))
+            text.add(label(name,'name'));text.add(label(info,'note'))
+            h.pack_start(text,True,True,8)
+            h.pack_end(label(size+(' download' if k not in ('gnome','minimal') else ' · Included'),'note'),False,False,0)
+            row.add(h);self.buttons.append(row);box.add(row)
+            row.connect('toggled',self.select,k,name,space)
+        self.packs={}
+        panel=Gtk.Box(spacing=10)
+        for key,name in [('terminal','Konsole'),('gaming','Steam + Bottles'),('proton','ProtonPlus'),('development','Development'),('creative','Creative'),('desktop','Utilities')]:
+            btn=Gtk.CheckButton(label=name);panel.add(btn);self.packs[key]=btn
+        box.add(label('Optional software  ·  Review on first login  ·  Requires internet','note'))
+        box.add(panel)
+        box.add(self.summary)
+        box.add(label('Disk encryption is available in supported disk layouts. Choose Enable Encryption on the next screen.','note'))
+        footer=Gtk.Box(spacing=12);footer.set_border_width(14);outer.pack_end(footer,False,False,0)
+        cancel=Gtk.Button(label='Cancel');cancel.connect('clicked',lambda *_:self.destroy())
+        footer.pack_start(cancel,False,False,4)
+        self.go=Gtk.Button(label='Continue to disk setup  →');self.go.get_style_context().add_class('next')
+        self.go.connect('clicked',self.proceed);footer.pack_end(self.go,False,False,4)
+        self.select(self.buttons[0],*items[0][0:2],items[0][4])
+    def select(self,row,key,name,space):
+        if not row.get_active():return
+        self.key=key
+        for b in self.buttons:b.get_style_context().remove_class('active')
+        row.get_style_context().add_class('active')
+        for btn in getattr(self,'packs',{}).values():
+            btn.set_sensitive(key!='minimal' and not (key=='plasma' and btn.get_label()=='Konsole'))
+            if not btn.get_sensitive():btn.set_active(False)
+            if key=='minimal':btn.set_active(False)
+        if key=='minimal':
+            self.summary.set_text('Starts at a text login. Default desktop bundles are omitted. Review additional bundles in disk setup.')
+            return
+        self.summary.set_text('Select GNOME on Wayland or GNOME on Xorg from the gear menu at login. Konsole is included with Plasma.' if key=='gnome' else
+            f'{name} needs internet and about {space} extra disk space. GNOME stays available if the download fails. Allow 7 GB beyond the base system.')
+    def proceed(self,*_):
+        try:
+            subprocess.run(['/usr/bin/sudo','-n','/usr/local/bin/clean-install','--save',self.key,*[k for k,b in self.packs.items() if b.get_active()]],check=True)
+            self.child=subprocess.Popen(['/usr/bin/pkexec','/usr/bin/clr-installer-gui','--swupd-url=file:///home/update/www','--swupd-skip-optional'])
+        except (OSError,subprocess.CalledProcessError) as e:
+            self.summary.set_text('Cannot open the installer. Start from the Clean Linux live desktop. '+str(e));return
+        self.hide()
+        GLib.timeout_add(400,self.watch)
+    def watch(self):
+        if self.child.poll() is None:return True
+        if self.child.returncode:
+            self.summary.set_text('The disk installer closed without finishing. Check authorization and try again.')
+            self.show_all()
+        else:self.destroy()
+        return False
+if __name__=='__main__':
+    lock=open(Path(os.environ['XDG_RUNTIME_DIR'])/'clean-install.lock','a')
+    try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:sys.exit('The installer is already open.')
+    w=Installer();w.show_all();Gtk.main()

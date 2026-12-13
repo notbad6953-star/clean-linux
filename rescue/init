@@ -1,0 +1,24 @@
+#!/bin/bash
+export PATH=/usr/bin:/bin
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /run
+mkdir -p /run/lock /dev/pts /dev/mapper
+mount -t devpts devpts /dev/pts
+echo 3 > /proc/sys/kernel/printk
+for mod in virtio_pci virtio_blk virtio_scsi ahci ata_piix nvme sd_mod sr_mod loop xhci_pci ehci_pci usbhid hid_generic uas usb_storage dm_mod dm_crypt aesni_intel xts ext4 vfat btrfs; do
+    modprobe -q "$mod" 2>/dev/null || :
+done
+export PS1='clean-rescue # '
+echo
+echo '     CLEAN LINUX     /     RECOVERY     0.3 alpha'
+uname -r
+echo 'Offline root shell. No disks are mounted automatically.'
+echo 'Inspect disks with lsblk -f. Mount a filesystem read-only under /mnt.'
+echo 'Use btrfs, cryptsetup, rsync or chroot. Exit to restart after unmounting.'
+lsblk -o NAME,SIZE,TYPE,FSTYPE
+setsid -c /bin/bash --noprofile --norc -i </dev/console >/dev/console 2>&1
+sync
+echo b >/proc/sysrq-trigger
+while :; do sleep 60; done

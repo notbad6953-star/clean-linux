@@ -1,0 +1,23 @@
+#!/bin/sh
+alpha=/usr/local/share/clean-linux/alpha
+case "${1-}" in
+    security) if test "$(id -u)" != 0; then exec sudo /usr/local/bin/cpm "$@"; fi; shift; exec /bin/bash "$alpha/security" "$@" ;;
+    install|remove) case "${2-}" in frame-stats|frame-compare) exec /usr/bin/python3 -I "$alpha/native.py" "$@";; esac ;;
+    native) shift; exec /usr/bin/python3 -I "$alpha/native.py" "$@" ;;
+    kernel) shift; exec /usr/bin/python3 -I "$alpha/kernel.py" "$@" ;;
+    compare) shift; exec /usr/bin/python3 -I "$alpha/compare.py" "$@" ;;
+    profile|snapshot|game-tools) if test "$(id -u)" != 0; then exec sudo /usr/local/bin/cpm "$@"; fi ;;
+    --help|-h) echo "Additional commands: native, kernel, security, profile, snapshot, hardware, repair, compare, desktop, game-tools, play";;
+esac
+case "${1-}" in
+    hardware|profile|snapshot|repair|game-tools|play) exec /usr/bin/python3 -I "$alpha/control.py" "$@" ;;
+esac
+if [ "${1-}" = desktop ]; then
+    shift
+    case "${1-list}" in
+        list|help|--help|-h) ;;
+        *) if [ "$(id -u)" != 0 ]; then exec sudo /usr/local/bin/cpm desktop "$@"; fi ;;
+    esac
+    exec /usr/bin/python3 -I /usr/local/share/clean-linux/desktops/manage.py "$@"
+fi
+exec /usr/bin/python3 /usr/local/share/clean-linux/cpm.py "$@"

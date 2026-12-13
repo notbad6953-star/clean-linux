@@ -1,0 +1,17 @@
+#!/bin/bash
+# Run as an ordinary build user. Requires dpkg-deb, bwrap and squashfs-tools.
+set -euo pipefail
+kit=$(cd "$(dirname "$0")/..";pwd)
+base=$(realpath "$1")
+stage=$(realpath -m "$2")
+test ! -e "$stage"
+echo "6a94b16453bf698caf1791c83114d6aef05761c659bbc1325c9216156f0c27d8  $base" | sha256sum -c -
+mkdir -p "$stage"
+cd "$stage"
+xorriso -osirrox on -indev "stdio:$base" -extract /EFI/BOOT/initrd.gz init.gz -end
+mkdir root
+(cd root; gzip -dc ../init.gz | cpio -idm --no-absolute-filenames) || test -f root/usr/bin/kmod
+unsquashfs -f -o 62881792 -d root "$base" usr/lib/systemd/boot/efi/systemd-bootx64.efi usr/bin/cryptsetup usr/bin/rsync 'usr/lib64/libcryptsetup.so*' 'usr/lib64/libdevmapper.so*' 'usr/lib64/libargon*' 'usr/lib64/libjson-c*' 'usr/lib64/libaio*' 'usr/lib64/libpopt*' 'usr/lib64/libcrypto.so*' 'usr/lib64/libpwquality*' 'usr/lib64/libcrack*' 'usr/lib64/libpam.so*'
+PYTHONPATH="$kit/overlay/usr/local/share/clean-linux/alpha" python3 -c 'import kernel; from pathlib import Path as P; kernel.stage(P("root"),P.cwd(),[])'
+bwrap --bind "$stage/root" / --dev /dev --proc /proc /usr/bin/depmod -a 7.3.4+deb13-amd64
+echo 'Now run rescue/build with the staged root and a new recovery image path.'

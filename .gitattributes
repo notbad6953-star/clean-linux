@@ -1,0 +1,10 @@
+* -text
+*.sh text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.png binary
+*.gpg binary
+*.sig binary
+*.xz binary
+*.gz binary
+*.filez binary

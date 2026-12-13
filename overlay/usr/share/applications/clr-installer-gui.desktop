@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Clean Linux
+Icon=drive-harddisk
+Exec=/usr/local/bin/clean-install
+Terminal=false
+Categories=System;

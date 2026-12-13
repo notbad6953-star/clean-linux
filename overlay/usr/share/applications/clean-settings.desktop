@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Clean Linux Settings
+Comment=Set up your desktop, game launchers and graphics
+Exec=/usr/local/bin/clean-linux-hello --settings
+Icon=/usr/local/share/clean-linux/alpha/clean.svg
+Type=Application
+Categories=Settings;
+StartupNotify=true

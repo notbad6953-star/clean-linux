@@ -1,0 +1,11 @@
+#clear-linux-config
+targetMedia: []
+keyboard: us
+language: en_US.UTF-8
+bundles: [LibRaw-lib, ModemManager, NetworkManager, NetworkManager-extras-basic, accountsservice, alsa-plugins, alsa-utils, at-spi2-core, audio-pipewire, bash-completion, bluez, bolt, clr-fwupd-hooks, clutter, colord, colord-config, cups, cups-filters, cups-pk-helper, curl-basic, dbus-extras, dconf, desktop-assets, desktop-file-utils, desktop-gnomelibs, desktop-locales, evolution-data-server, flatpak-basic, fontconfig, fuse, gdk-pixbuf, gdm, gdm-autostart, gegl, geoclue, geocode-glib, ghostscript-basic, gjs, glib, glib-networking, gnome-backgrounds, gnome-bluetooth, gnome-console, gnome-control-center, gnome-desktop, gnome-initial-setup, gnome-keyring, gnome-menus, gnome-online-accounts, gnome-session, gnome-settings-daemon, gnome-shell, gnome-software, gnome-video-effects, gnupg-basic, gsettings-desktop-schemas, gsound, gst-plugins-bad, gst-plugins-base, gst-plugins-good, gst-plugins-ugly, gstreamer-basic, gstreamer-vaapi, gtk+, gtk3, gvfs, ibus, ibus-libpinyin, ibus-skk, ibus-table, ibus-typing-booster, ibus-unikey, intel-gmmlib, intel-hybrid-driver, intel-media-driver, iso-codes, json-glib, lib-imageformat, lib-opengl, libX11client, libcanberra, libgnomekbd, libgweather, libinput, libmtp, libnotify, libpinyin, librsvg, libva, libva-intel-driver, libyami, linux-firmware-extras-basic, linux-firmware-wifi, mesa, mpfr-lib, mutter, nautilus-basic, network-manager-applet, ntfs-3g, openssl-basic, orca, os-core, os-core-update, pango, polkit, poppler, pygobject, pygobject-extras, python3-basic, shared-mime-info, storage-utils, sudo, sysadmin-basic, systemd-extras, thermal_daemon-basic, tzdata, udisks2, upower, vte-lib, wayland-server, which, wpa_supplicant, x11-tools, xdg-user-dirs, xdg-user-dirs-gtk, xdg-utils, xz-bin, yelp, zstd]
+timezone: UTC
+kernel: kernel-native
+autoUpdate: false
+telemetry: false
+post-install:
+  - cmd: '/usr/local/share/clean-linux/install-overlay "${chrootDir}"'

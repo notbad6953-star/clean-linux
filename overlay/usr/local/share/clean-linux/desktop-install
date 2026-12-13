@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+root=${1:?}
+[[ "$root" = /* && "$(realpath "$root")" != / ]]
+test "$(cat "$root/usr/share/clear/version")" = 43800
+test -x /opt/firefox/firefox
+install -Dm644 /usr/share/flatpak/remotes.d/flathub.flatpakrepo "$root/usr/share/flatpak/remotes.d/flathub.flatpakrepo"
+install -d -m755 "$root/opt/firefox" "$root/usr/local/share/applications"
+cp -a /opt/firefox/. "$root/opt/firefox/"
+install -Dm755 /usr/local/bin/firefox "$root/usr/local/bin/firefox"
+install -Dm644 /usr/share/applications/firefox.desktop "$root/usr/share/applications/firefox.desktop"
+for p in /usr/share/icons/hicolor/{16,32,48,64,128}x*/apps/firefox.png; do
+    install -Dm644 "$p" "$root$p"
+done
+for p in /usr/local/share/applications/*.desktop; do
+    if grep -qx 'Hidden=true' "$p"; then install -Dm644 "$p" "$root$p"; fi
+done
+# Only supplement the missing X server and its matching shared libraries.
+for p in /usr/bin/Xorg /usr/bin/X /usr/lib64/xorg /usr/lib64/libbsd.so.0* /usr/share/X11/xorg.conf.d /usr/share/package-licenses/{libbsd,xf86-*,xorg-server}; do
+    test -e "$p"
+    mkdir -p "$root$(dirname "$p")"
+    cp -an "$p" "$root$(dirname "$p")/"
+done
+if test -f "$root/usr/lib64/dri/libdril_dri.so" && ! test -e "$root/usr/lib64/dri/swrast_dri.so"; then
+    ln -s libdril_dri.so "$root/usr/lib64/dri/swrast_dri.so"
+fi
+for path in /usr/bin/{Xorg,Xwayland,gnome-session,kgx,nautilus,gnome-software,flatpak} /usr/libexec/gdm-{wayland,x}-session /opt/firefox/firefox; do
+    test -x "$root$path" || { echo "Missing $path"; exit 1; }
+done
+for path in /usr/share/{xsessions/gnome,wayland-sessions/gnome-wayland}.desktop; do test -s "$root$path"; done
+echo 'desktop essentials and both GNOME sessions staged'

@@ -1,0 +1,78 @@
+"""Clean Linux 0.2 security update SU1. Verify the detached signature before execution."""
+import base64, hashlib, os, sys, tempfile, fcntl, stat
+from pathlib import Path
+
+files = {
+    "libexpat.so.1": ("libexpat.so.1.10.2", "08987518ae285c5fc007134e6d2eaea73feb40079c3bd496196b356705be56ef"),
+    "libpng16.so.16": ("libpng16.so.16.50.0", "249aac00aa2cf6000151b2b297f3c53e6bd6d7b21ff0d9f8d28f55155f50a586")
+}
+payload = @PAYLOAD@
+def require(ok, why):
+    if not ok:
+        raise SystemExit(why)
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+def write(path, data, mode):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            f.write(data)
+            f.flush()
+            os.fchmod(f.fileno(), mode)
+            os.fsync(f.fileno())
+            os.replace(tmp, path)
+            fd = os.open(path.parent, os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        finally:
+            tmp.unlink(missing_ok=True)
+def main():
+    require(sys.argv[1:] in (['check'], ['apply'], ['rollback']), 'Use check, apply or rollback')
+    action = sys.argv[1]
+    require(os.geteuid() == 0, 'Run the verified copy as root')
+    require('VARIANT_ID=clean-linux' in Path('/etc/os-release').read_text().splitlines()
+            and Path('/usr/share/clear/version').read_text().strip() == '43800'
+            and os.uname().machine == 'x86_64', 'Requires Clean Linux 0.2 x86-64 build 43800')
+    saved = Path('/var/lib/clean-linux-su1')
+    saved.mkdir(mode=0o700, exist_ok=True)
+    st = saved.lstat()
+    require(stat.S_ISDIR(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o077, 'Unsafe backup directory')
+    lock = os.open(saved, os.O_DIRECTORY)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    plan = []
+    for soname, (name, original) in files.items():
+        path = Path('/usr/lib64') / name
+        require(os.readlink(path.parent / soname) == name and stat.S_ISREG(path.lstat().st_mode)
+                and path.stat().st_uid == 0, 'Unexpected library layout: '+name)
+        old = path.read_bytes()
+        new = base64.b64decode(payload[soname], validate=True)
+        require(digest(old) in (original, digest(new)), 'Unknown file, stopped: '+name)
+        patched = old == new
+        print(soname, 'SU1' if patched else 'original')
+        backup = saved / name
+        if patched:
+            require(backup.is_file() and digest(backup.read_bytes()) == original, 'Missing or invalid backup')
+        if action == 'apply' and not patched:
+            write(backup, old, 0o600)
+            require(digest(backup.read_bytes()) == original, 'Backup failed')
+            plan.append((path,old,new))
+        if action == 'rollback' and patched:
+            plan.append((path,old,backup.read_bytes()))
+    done = []
+    try:
+        for path,old,new in plan:
+            done.append((path,old))
+            write(path,new,0o755)
+            require(path.read_bytes() == new, 'Verification failed')
+    except BaseException:
+        for path,old in reversed(done):
+            write(path,old,0o755)
+        raise
+    if plan:
+        print('Completed', action, 'for', len(plan), 'libraries. Reboot now.')
+    elif action != 'check':
+        print('Already in requested state.')
+if __name__ == '__main__':
+    main()

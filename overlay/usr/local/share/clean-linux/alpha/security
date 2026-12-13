@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+dir=/usr/local/share/clean-linux
+case "${1-}" in
+check|rollback|apply) ;;
+*) echo 'Usage: sudo cpm security check | apply | rollback'; exit 2 ;;
+esac
+test "$(id -u)" = 0
+cd "$dir/su1"
+gpgv --keyring "$dir/repo/clean.gpg" SU1.py.sig SU1.py
+if [ "$1" != check ] && [ "$(findmnt -no FSTYPE /)" = btrfs ]; then /usr/local/bin/cpm snapshot create; fi
+exec /usr/bin/python3 -I -S SU1.py "$1"

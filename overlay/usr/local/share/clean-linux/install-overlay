@@ -1,0 +1,68 @@
+#!/bin/sh
+set -eu
+target=${1:?Missing installed system root}
+case "$target" in /*) ;; *) exit 2 ;; esac
+test "$(realpath "$target")" != /
+test -f "$target/usr/share/clear/version"
+test "$(cat "$target/usr/share/clear/version")" = 43800
+install -Dm755 /usr/local/bin/clean-linux-hello "$target/usr/local/bin/clean-linux-hello"
+install -Dm755 /usr/local/bin/cpm "$target/usr/local/bin/cpm"
+for filename in hello.py engine.py cpm.py selection.py catalog.json.gz desktop.list; do
+    install -Dm644 "/usr/local/share/clean-linux/$filename" "$target/usr/local/share/clean-linux/$filename"
+done
+cp -a /usr/local/share/clean-linux/repo "$target/usr/local/share/clean-linux/"
+for path in usr/share/xdg/autostart/clean-linux-hello.desktop usr/share/applications/clean-linux-hello.desktop; do
+    install -Dm644 "/$path" "$target/$path"
+done
+# A regular /etc/os-release takes precedence over the vendor identity in /usr.
+install -m644 /etc/os-release "$target/etc/os-release.clean-linux"
+mv -Tf "$target/etc/os-release.clean-linux" "$target/etc/os-release"
+src=/usr/local/share/clean-linux
+cp -a "$src/alpha" "$src/su1" "$target$src/"
+install -Dm644 /usr/share/applications/clean-settings.desktop "$target/usr/share/applications/clean-settings.desktop"
+install -d -m755 "$target$src/desktops"
+install -m644 "$src"/desktops/*.py "$src"/desktops/*.json "$src"/desktops/*.kdl "$src"/desktops/*.conf "$target$src/desktops/"
+install -m755 "$src/desktops/start" "$target$src/desktops/"
+install -d -m755 "$target/var/lib/clean-install"
+report="$target/var/lib/clean-install/result"
+log="$target/var/lib/clean-install/install.log"
+: > "$report"
+chmod 644 "$report"
+touch "$log"
+chmod 600 "$log"
+choice=gnome
+if test -r /run/clean-install-choice; then choice=$(cat /run/clean-install-choice); fi
+case "$choice" in minimal|gnome|plasma|niri|mango|xfce) ;; *) choice=gnome ;; esac
+echo "selected $choice" >> "$report"
+if test "$choice" != minimal; then
+    if ! /bin/bash "$src/desktop-install" "$target" >> "$log" 2>&1; then
+        echo 'desktop incomplete' >> "$report"
+        exit 1
+    fi
+    echo 'desktop staged' >> "$report"
+fi
+if gpgv --keyring "$src/repo/clean.gpg" "$src/su1/SU1.py.sig" "$src/su1/SU1.py" >> "$log" 2>&1 &&
+   bwrap --bind "$target" / --dev /dev --proc /proc --tmpfs /run --ro-bind "$src/su1" /run/su1 /usr/bin/python3 -I -S /run/su1/SU1.py apply >> "$log" 2>&1; then
+    echo "su1 applied" >> "$report"
+else
+    echo "su1 failed" >> "$report"
+    exit 1
+fi
+if test -f /run/clean-install-packs; then install -m644 /run/clean-install-packs "$target/var/lib/clean-install/packs"; fi
+if test "$choice" = minimal; then
+    mkdir -p "$target/etc/systemd/system"
+    ln -sfn /usr/lib/systemd/system/multi-user.target "$target/etc/systemd/system/default.target"
+elif test "$choice" != gnome; then
+    echo "Installing $choice with Clean Package Manager"
+    if "$src/desktop-target" "$target" "$choice" >> "$log" 2>&1; then
+        echo "installed $choice" >> "$report"
+        /usr/bin/python3 -I "$src/finish.py" "$target" "$choice" >> "$log" 2>&1 || echo "select at login" >> "$report"
+    else
+        echo "retry $choice" >> "$report"
+        echo "Desktop download incomplete. Use Clean Linux Hello to retry."
+    fi
+fi
+if test "$choice" = minimal || { ! test -s /run/clean-install-packs || ! grep -q '[a-z]' /run/clean-install-packs; }; then
+    rm -f "$target/usr/share/xdg/autostart/clean-linux-hello.desktop"
+fi
+cat "$report"

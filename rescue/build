@@ -1,0 +1,30 @@
+#!/bin/bash
+set -eu -o pipefail
+src=$(realpath "$1")
+dest=$(realpath -m "$2")
+test ! -e "$dest"
+here=$(cd "$(dirname "$0")"; pwd)
+k=7.3.4+deb13-amd64
+r=$(mktemp -d)
+trap 'rm -rf "$r"' EXIT
+mkdir -p "$r"/{usr/lib/modules,dev,proc,sys,run,etc,root,mnt,tmp,var/tmp}
+cd "$r"
+ln -s usr/bin bin; ln -s usr/bin sbin; ln -s usr/lib64 lib64; ln -s usr/lib lib
+cp -a "$src"/usr/{bin,lib64} usr/
+cp -a "$src/usr/lib/modules/$k" usr/lib/modules/
+cp "$here/init" init; chmod 755 init
+printf 'root:x:0:0:root:/root:/bin/bash\n' >etc/passwd
+printf 'root:x:0:\n' >etc/group
+rm usr/lib/modules/"$k"/vmlinuz
+find . -print0|cpio --null -o -H newc --owner=0:0|zstd -T2 -3 -q -o "$r.zst"
+mv "$r.zst" initrd
+printf 'title Clean Linux 0.3   /   Recovery\nlinux /linux.efi\ninitrd /recovery.zst\noptions quiet console=tty0\n' >recovery.conf
+printf 'default recovery.conf\ntimeout 2\n' >loader.conf
+truncate -s 240M "$dest"
+mformat -i "$dest" -F -v CLEANRES ::
+mmd -i "$dest" ::EFI ::EFI/BOOT ::loader ::loader/entries
+mcopy -i "$dest" "$src/usr/lib/systemd/boot/efi/systemd-bootx64.efi" ::EFI/BOOT/BOOTX64.EFI
+mcopy -i "$dest" "$src/usr/lib/modules/$k/vmlinuz" ::linux.efi
+mcopy -i "$dest" initrd ::recovery.zst
+mcopy -i "$dest" recovery.conf ::loader/entries/
+mcopy -i "$dest" loader.conf ::loader/

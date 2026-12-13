@@ -1,0 +1,44 @@
+#!/usr/bin/python3 -I
+import os,sys,json,subprocess
+from pathlib import Path as P
+base=P(__file__).resolve().parent
+k=sys.argv[1]
+roots=list(map(P,json.loads((base/'paths.json').read_text())[k]))
+env=os.environ
+def add(key,subdir,default=''):
+    items=[str(r/subdir) for r in roots if (r/subdir).is_dir()]
+    env[key]=':'.join(dict.fromkeys(items+[s for s in env.get(key,default).split(':') if s]))
+add('PATH','bin','/usr/local/bin:/usr/bin')
+add('XDG_DATA_DIRS','share','/usr/local/share:/usr/share')
+add('XDG_CONFIG_DIRS','etc/xdg','/etc/xdg')
+add('XDG_CONFIG_DIRS','etc')
+add('GSETTINGS_SCHEMA_DIRS','share/glib-2.0/schemas')
+for r in roots:
+    if (r/'share/X11/xkb').exists():env['XKB_CONFIG_ROOT']=str(r/'share/X11/xkb')
+    if (r/'lib/dri').exists():
+        env['LIBGL_DRIVERS_PATH']=str(r/'lib/dri')+':/usr/lib64/dri'
+        env['__EGL_VENDOR_LIBRARY_DIRS']=str(r/'share/glvnd/egl_vendor.d')+':/usr/share/glvnd/egl_vendor.d'
+        env['GBM_BACKENDS_PATH']=str(r/'lib/gbm')
+        env['GBM_BACKEND']='dri'
+        env['__GLX_VENDOR_LIBRARY_NAME']='mesa'
+env['XDG_CURRENT_DESKTOP']={'plasma':'KDE','xfce':'XFCE','mango':'mango:wlroots','niri':'niri'}[k]
+conf=P(env.get('XDG_CONFIG_HOME',P.home()/'.config'))
+def run(*args):os.execvp(args[0],args)
+if k=='plasma':
+    add('QT_PLUGIN_PATH','lib/qt-6/plugins')
+    add('QML2_IMPORT_PATH','lib/qt-6/qml')
+    env['QML_IMPORT_PATH']=env['QML2_IMPORT_PATH']
+    env['QT_QPA_PLATFORM']='wayland'
+    env['KDE_SESSION_VERSION']='6'
+    env['XDG_SESSION_DESKTOP']='KDE'
+    subprocess.run(['systemctl','--user','daemon-reload'],check=False)
+    run('startplasma-wayland')
+if k=='xfce':
+    env['XDG_MENU_PREFIX']='xfce-'
+    run('startxfce4')
+if k=='niri':
+    args=[] if (conf/'niri/config.kdl').exists() else ['-c',str(base/'niri.kdl')]
+    run('niri','--session',*args)
+if k=='mango':
+    args=[] if any((conf/'mango'/n).exists() for n in ('config.conf','config.toml')) else ['-c',str(base/'mango.conf')]
+    run('mango',*args,'-s','dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP PATH XDG_DATA_DIRS; waybar & mako & exec swaybg -c "#143237"')

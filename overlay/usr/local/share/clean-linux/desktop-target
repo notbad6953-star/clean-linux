@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+target=$1
+case "$2" in plasma|xfce|niri|mango) ;; *) exit 2 ;; esac
+test "$(realpath "$target")" != /
+test "$(cat "$target/usr/share/clear/version")" = 43800
+dns="$target/etc/resolv.conf"
+saved="$target/etc/.clean-install-dns"
+test ! -e "$saved" && test ! -L "$saved" || exit 1
+if test -L "$dns" || test -f "$dns"; then mv "$dns" "$saved"; fi
+restore_dns() {
+    unlink "$dns" 2>/dev/null || :
+    if test -e "$saved" || test -L "$saved"; then mv "$saved" "$dns"; fi
+}
+trap restore_dns EXIT
+trap 'exit 1' HUP INT TERM
+cp -L /etc/resolv.conf "$dns"
+install -d -m755 "$target/var/tmp"
+chmod 1777 "$target/var/tmp"
+bwrap --bind "$target" / --dev /dev --proc /proc --tmpfs /run --chdir / /usr/local/bin/cpm desktop install "$2"
