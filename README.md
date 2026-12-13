@@ -6,6 +6,8 @@ An independent desktop experiment built around the archived Clear Linux 43800 ba
 
 > **For development only.** The base has no maintained OS update feed. Keep system experiments in disposable, isolated VMs. The [security review](SECURITY.md) explains why installation and recovery images are withheld.
 
+**Hyprland 0.57.2** is available as an optional Wayland profile in [the development branch](https://github.com/notbad6953-star/clean-linux/pull/1), with Waybar, Foot and Fuzzel. The first source preview predates this addition. A complete Hyprland boot test is still pending.
+
 ## Explore the project
 
 | Area | Start here |
