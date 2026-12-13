@@ -26,7 +26,7 @@ if len(sys.argv)>1 and sys.argv[1]=='--save':
         standard=set(Path('/usr/local/share/clean-linux/desktop.list').read_text().split())-{'os-core','os-core-update'}
         added=set(state.read_text().split()) if state.exists() else standard
         selected={x.strip() for x in match[1].split(',')}-added-{'desktop-autostart'}
-        minimal={'python3-basic','sysadmin-basic','NetworkManager-basic','sudo','curl-basic','gnupg-basic','storage-utils','linux-firmware-wifi'}
+        minimal={'python3-basic','sysadmin-basic','NetworkManager-basic','sudo','curl-basic','libpsl-lib','libpsl-license','gnupg-basic','storage-utils','linux-firmware-wifi'}
         required=minimal if sys.argv[2]=='minimal' else standard
         state.write_text(' '.join(sorted(required-selected)))
         selected|=required
@@ -117,11 +117,14 @@ class Installer(Gtk.Window):
             return
         self.summary.set_text(f'{name} requires internet and about {space} extra disk space. If the download fails, you can retry from a text login.')
     def proceed(self,*_):
+        if os.getenv("CLEAN_BASIC_GRAPHICS"):
+            self.hide()
+            Gdk.Display.get_default().sync()
         try:
             subprocess.run(['/usr/bin/pkexec','/usr/local/bin/clean-install','--save',self.key,*[k for k,b in self.packs.items() if b.get_active()]],check=True)
             self.child=subprocess.Popen(['/usr/bin/pkexec','/usr/bin/clr-installer-gui','--swupd-url=file:///home/update/www','--swupd-skip-optional'])
         except (OSError,subprocess.CalledProcessError) as e:
-            self.summary.set_text('Cannot open the installer. Start from the Clean Linux live desktop. '+str(e));return
+            self.show_all();self.summary.set_text('Cannot open the installer. Start from the Clean Linux live desktop. '+str(e));return
         self.hide()
         GLib.timeout_add(400,self.watch)
     def watch(self):

@@ -11,6 +11,10 @@ These changes apply to new builds only. Old images still have the original risks
 - Firefox installation moves to Flathub. The added browser image and its artwork are excluded. The old stub is hidden at runtime. It is still in the underlying archive and needs removal before redistribution.
 - Optional kernel and firmware downloads check the signed snapshot's recorded time window and package index digest. This does not update the default kernel.
 
+## Private SU2 experiment
+
+See [the SU2 build notes](security/su2/README.md) for the optional pinned sudo, curl and OpenSSL changes. The findings below still apply to the original base and the published preview tag. The new binaries require installed-system testing.
+
 ## Release blockers
 
 - The archived base uses kernel 6.15.7. Inventory matches include sudo 1.9.15p5 ([CVE-2025-32463](https://www.sudo.ws/security/advisories/chroot_bug/)), OpenSSL 3.4.1 ([CVE-2025-15467](https://openssl-library.org/news/vulnerabilities/3.4/)) and [curl 8.14.1](https://curl.se/docs/vuln-8.14.1.html). Verify backports or replace affected builds.

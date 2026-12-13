@@ -77,3 +77,21 @@ else:
     raise AssertionError('Accepted incorrect hash')
 PY
 echo 'Media hardening tests passed'
+# Exercise the hardware selector without relying on the CI machine's actual GPU.
+mkdir -p "$d/pci/slot"
+: > "$d/cmdline"
+sed -e 's|/sys/bus/pci/devices|"$d/pci"|g' -e 's|/proc/cmdline|"$d/cmdline"|g' -n -e '/^safe_graphics()/,/^}/p' tools/live-init.sh > "$d/graphics"
+source "$d/graphics"
+mkdir -p "$d/vm/etc/systemd/system"
+echo 0x8086 > "$d/pci/slot/vendor"
+echo 0x1111 > "$d/pci/slot/device"
+safe_graphics "$d/vm"
+[[ ! -e "$d/vm/etc/issue" ]]
+echo 0x1234 > "$d/pci/slot/vendor"
+safe_graphics "$d/vm"
+[[ $(readlink "$d/vm/etc/systemd/system/gdm.service") == /dev/null ]]
+grep -q 'tty1' "$d/vm/etc/profile.d/clean-live.sh"
+bash -n "$d/vm/etc/profile.d/clean-live.sh"
+for f in security/su2/*.sh "$a/apply-su2" overlay/usr/local/bin/clean-live; do bash -n "$f"; done
+if python3 security/su2/attach.py "$d/vm" "$d/vm" 2>/dev/null; then exit 1; fi
+echo 'Basic graphics selection and missing SU2 payload rejection passed'

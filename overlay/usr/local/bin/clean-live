@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+[[ $(id -un) == clrlinux && $(tty) == /dev/tty1 && -z ${DISPLAY:-} ]] || exit 1
+export GDK_BACKEND=x11 GDK_GL=disable CLEAN_BASIC_GRAPHICS=1
+exec /usr/bin/startx /usr/bin/xterm -geometry 88x12+12+12 -T Clean-Linux-authentication -e /usr/bin/dbus-run-session /usr/local/bin/clean-install -- /usr/bin/Xorg :0 vt1 -keeptty -nolisten tcp -extension GLX

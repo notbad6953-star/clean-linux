@@ -24,6 +24,10 @@ mkdir -p clean-edition/etc/xdg/autostart clean-edition/usr/local/share/clean-lin
 find clean-edition -type d -exec chmod 755 {} +
 find clean-edition -type f -exec chmod 644 {} +
 chmod 755 clean-edition/usr/local/share/clean-linux/desktop-target clean-edition/usr/local/share/clean-linux/desktops/start clean-edition/usr/local/bin/* clean-edition/usr/local/share/clean-linux/install-overlay
+if [[ -n "${CLEAN_SU2_DIR:-}" ]]; then
+    python3 "$src/security/su2/attach.py" "$CLEAN_SU2_DIR" clean-edition
+    find clean-edition -type d -exec chmod 755 {} +
+fi
 python3 "$src/tools/prepare-init.py" "$tmp/private/init" init
 bash -n init
 python3 "$src/tools/media-password.py" "$target.password" > live.hash

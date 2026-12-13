@@ -20,7 +20,7 @@ Firefox is available through Clean Linux Hello or `cpm install firefox` via Flat
 
 The installer defaults to KDE Plasma. Xfce, Hyprland, niri and MangoWM are also available. Each desktop requires internet access. Minimal provides an offline text login. If the desktop download fails, sign in at the console and follow the retry instructions.
 
-GNOME is excluded from the installed session list. The live environment and GDM greeter still depend on GNOME components. The tests exercise profile selection. Booting each desktop, GPU compatibility and Windows game performance need separate hardware validation.
+GNOME is excluded from the installed session list. The regular live environment uses GDM. On QEMU standard VGA the live image starts an X11 installer after local password login instead. The kernel option `clean.safegraphics` selects that path manually. The tests exercise profile selection. Booting each desktop, GPU compatibility and Windows game performance need separate hardware validation.
 
 ## Hyprland
 
