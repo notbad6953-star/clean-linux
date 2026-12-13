@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
 a=overlay/usr/local/share/clean-linux
+grep -q "password saved by the image builder" overlay/etc/issue
 root=$d/live
 mkdir -p "$root"/{etc/gdm,usr/bin,usr/share/firefox-stub,var/lib/dbus}
 printf 'clrlinux::1:0:99999:7:::\nroot:!:::::::\n' > "$root/etc/shadow"
