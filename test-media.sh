@@ -15,7 +15,24 @@ python3 tools/media-password.py "$d/secret" > "$d/live.hash"
 [[ $(stat -c %a "$d/secret") == 600 ]]
 sed 's|< /live.hash|< "$d/live.hash"|' tools/live-init.sh > "$d/run"
 shell_trap() { exit 1; }
+mkdir -p "$root/usr/lib/systemd/system"
+unit=$root/usr/lib/systemd/system/pcscd.service
+printf '%s\n' '[Service]' 'PrivateUsers=identity' 'ProtectHome=yes' > "$unit"
 source "$d/run"
+grep -qx 'PrivateUsers=yes' "$unit"
+grep -qx 'ProtectHome=yes' "$unit"
+cat > "$d/init.orig" <<'INIT'
+    mkdir /mnt/media
+    mkdir -p "$root/opt/firefox"
+    mount firefox.sfs "$root/opt/firefox"
+    rm -f "$root/usr/share/glib/test"
+INIT
+python3 tools/prepare-init.py "$d/init.orig" "$d/init"
+grep -A1 '^    mount -t tmpfs .* tmpfs /mnt ' "$d/init" | grep -qx '    mkdir /mnt/media'
+grep -Fxq '    rm -f "$root/usr/share/glib/test"' "$d/init"
+if grep -q firefox.sfs "$d/init"; then exit 1; fi
+bash -n "$d/init"
+echo 'Live mount isolation and smart-card compatibility tests passed'
 [[ ! -u "$root/usr/bin/Xorg" && ! -u "$root/usr/bin/sudo" ]]
 [[ $(readlink "$root/etc/systemd/system/sshd.socket") == /dev/null ]]
 grep -qx 'AutomaticLoginEnable=False' "$root/etc/gdm/custom.conf"
@@ -35,10 +52,26 @@ for n in 1 2; do
     echo shared > "$target/etc/machine-id"
     ln -s /etc/machine-id "$target/var/lib/dbus/machine-id"
     chmod 4755 "$target/usr/bin/Xorg"
+    if [[ $n == 2 ]]; then
+        mkdir -p "$target/etc/clean-linux"
+        echo '{}' > "$target/etc/clean-linux/feed.json"
+    fi
     bash "$a/secure-target" "$target"
+    for marker in "$target"/etc/clear/elf-replace-{avx512,avx2}; do
+        if [[ $n == 1 ]]; then
+            [[ -f "$marker" && ! -s "$marker" ]]
+        else
+            [[ ! -e "$marker" ]]
+        fi
+    done
     [[ ! -u "$target/usr/bin/Xorg" && ! -s "$target/etc/machine-id" && ! -L "$target/var/lib/dbus/machine-id" ]]
     [[ ! -s "$target/etc/gdm/custom.conf" ]]
 done
+ln -s "$d/outside" "$root/etc/clear"
+if bash "$a/secure-target" "$root"; then exit 1; fi
+[[ ! -e "$d/outside" ]]
+unlink "$root/etc/clear"
+echo 'Offline CPU selection tests passed'
 python3 tools/media-password.py "$d/recovery" --recovery > "$d/recovery.hash"
 bash rescue/authenticate "$d/recovery.hash" < "$d/recovery"
 if bash rescue/authenticate "$d/recovery.hash" <<< wrong; then exit 1; fi
