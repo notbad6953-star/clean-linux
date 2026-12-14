@@ -18,6 +18,8 @@ done
 install -m644 /etc/os-release "$target/etc/os-release.clean-linux"
 mv -Tf "$target/etc/os-release.clean-linux" "$target/etc/os-release"
 src=/usr/local/share/clean-linux
+# Keep the offline archive trust anchor separate from the system and HTTPS feed.
+install -m644 /usr/share/clear/update-ca/Swupd_Root.pem "$target$src/offline-root.pem"
 cp -a "$src/alpha" "$src/su1" "$target$src/"
 install -Dm644 /usr/share/applications/clean-settings.desktop "$target/usr/share/applications/clean-settings.desktop"
 install -d -m755 "$target$src/desktops"
