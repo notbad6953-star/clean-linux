@@ -82,3 +82,26 @@ with tempfile.TemporaryDirectory() as tmp:
             assert profile.read_text()=='user settings'
             profile.unlink()
 print('Hyprland launcher tests passed')
+
+# Verify offline trust selection and isolation from the HTTPS feed.
+from unittest.mock import patch
+
+src = a
+sys.path.insert(0, str(src))
+import cpm
+
+with tempfile.TemporaryDirectory() as tmp, patch.object(cpm, "run") as run, patch.object(cpm, "catalog", return_value={"os-core": {}}):
+    cpm.CACHE = Path(tmp) / "cache"
+    cpm.FEED = Path(tmp) / "feed.json"
+    assert cpm.system("bundle-add", "os-core")
+    run.assert_called_once_with("sudo", "/usr/bin/swupd", "bundle-add", "--cachedir=/var/lib/swupd", "--url=file:///home/update/www", "--certpath="+str(src/"offline-root.pem"), "os-core")
+    run.reset_mock()
+    assert not cpm.system("update")
+    run.assert_not_called()
+    cpm.FEED.write_text('{"url":"https://example.invalid/os"}')
+    assert cpm.system("update")
+    run.assert_called_once_with("sudo", "/usr/bin/swupd", "update", "--url=https://example.invalid/os", "--certpath=/etc/clean-linux/Swupd_Root.pem")
+    cpm.CACHE.mkdir()
+    assert cpm.system("bundle-add", "os-core")
+    assert run.call_args.args[0] == "pkexec"
+print("Offline trust selection passed")
