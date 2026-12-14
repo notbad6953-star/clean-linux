@@ -35,6 +35,11 @@ safe_graphics() {
     mkdir -p "$root/etc/profile.d" "$root/etc/X11/xorg.conf.d" || return 1
     ln -sfn /usr/lib/systemd/system/multi-user.target "$root/etc/systemd/system/default.target" || return 1
     ln -sfn /dev/null "$root/etc/systemd/system/gdm.service" || return 1
+    # pkexec drops per-user GSettings overrides. Populate the live overlay
+    # from trusted system schemas before the console login starts.
+    mkdir -p "$root/etc/systemd/system/multi-user.target.wants" || return 1
+    printf '%s\n' '[Unit]' 'Description=Prepare live installer settings' 'Before=getty@tty1.service' '[Service]' 'Type=oneshot' 'ExecStart=/usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas' > "$root/etc/systemd/system/clean-schemas.service" || return 1
+    ln -sfn ../clean-schemas.service "$root/etc/systemd/system/multi-user.target.wants/clean-schemas.service" || return 1
     printf '%s\n' 'Section "Device"' ' Identifier "Virtual VGA"' ' Driver "modesetting"' ' Option "AccelMethod" "none"' 'EndSection' > "$root/etc/X11/xorg.conf.d/10-clean.conf" || return 1
     printf '%s\n' 'Clean Linux live installer · basic graphics' 'Sign in on tty1 as clrlinux with the private media password.' 'The installer will open after login. Run clean-live to reopen it.' > "$root/etc/issue" || return 1
     printf '%s\n' 'if [ "$USER" = clrlinux ] && [ "$(tty)" = /dev/tty1 ] && [ -z "$DISPLAY" ]; then /usr/local/bin/clean-live; fi' > "$root/etc/profile.d/clean-live.sh" || return 1

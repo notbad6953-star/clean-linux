@@ -87,10 +87,13 @@ echo 0x8086 > "$d/pci/slot/vendor"
 echo 0x1111 > "$d/pci/slot/device"
 safe_graphics "$d/vm"
 [[ ! -e "$d/vm/etc/issue" ]]
+[[ ! -e "$d/vm/etc/systemd/system/clean-schemas.service" ]]
 echo 0x1234 > "$d/pci/slot/vendor"
 safe_graphics "$d/vm"
 [[ $(readlink "$d/vm/etc/systemd/system/gdm.service") == /dev/null ]]
 grep -q 'tty1' "$d/vm/etc/profile.d/clean-live.sh"
+grep -Fxq 'ExecStart=/usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas' "$d/vm/etc/systemd/system/clean-schemas.service"
+[[ $(readlink "$d/vm/etc/systemd/system/multi-user.target.wants/clean-schemas.service") == ../clean-schemas.service ]]
 bash -n "$d/vm/etc/profile.d/clean-live.sh"
 for f in security/su2/*.sh "$a/apply-su2" overlay/usr/local/bin/clean-live; do bash -n "$f"; done
 if python3 security/su2/attach.py "$d/vm" "$d/vm" 2>/dev/null; then exit 1; fi

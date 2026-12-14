@@ -116,15 +116,50 @@ class Installer(Gtk.Window):
             self.summary.set_text('Starts at a text login. Default desktop bundles are omitted. Review additional bundles in disk setup.')
             return
         self.summary.set_text(f'{name} requires internet and about {space} extra disk space. If the download fails, you can retry from a text login.')
-    def proceed(self,*_):
-        if os.getenv("CLEAN_BASIC_GRAPHICS"):
-            self.hide()
-            Gdk.Display.get_default().sync()
+    def save_profile(self):
+        command=['/usr/bin/pkexec']
+        registration=None
         try:
-            subprocess.run(['/usr/bin/pkexec','/usr/local/bin/clean-install','--save',self.key,*[k for k,b in self.packs.items() if b.get_active()]],check=True)
+            if os.getenv('CLEAN_BASIC_GRAPHICS')=='1':
+                # The basic X11 session has no desktop authentication agent.
+                # Let logind identify this process's session. PolicyKit owns the prompt.
+                gi.require_version('Polkit','1.0')
+                gi.require_version('PolkitAgent','1.0')
+                from gi.repository import Polkit,PolkitAgent
+                session=Polkit.UnixSession.new_for_process_sync(os.getpid())
+                if session is None:
+                    raise RuntimeError('No local login session')
+                listener=PolkitAgent.TextListener.new()
+                registration=listener.register(PolkitAgent.RegisterFlags.RUN_IN_THREAD,
+                    session,'/org/cleanlinux/InstallerAgent',None)
+                command.append('--disable-internal-agent')
+                self.hide()
+                Gdk.Display.get_default().sync()
+                terminal=os.getenv('WINDOWID','')
+                if terminal.isdecimal():
+                    subprocess.run(['/usr/bin/xdotool','windowfocus',terminal],timeout=3)
+            command.extend(['/usr/local/bin/clean-install','--save',self.key])
+            command.extend(k for k,b in self.packs.items() if b.get_active())
+            subprocess.run(command,check=True)
+        finally:
+            if registration is not None:
+                PolkitAgent.Listener.unregister(registration)
+
+    def proceed(self,*_):
+        try:
+            self.save_profile()
+        except (OSError,subprocess.SubprocessError,GLib.Error,RuntimeError,ImportError,ValueError) as e:
+            print('Profile authorization or save failed:',e,file=sys.stderr)
+            self.summary.set_text('Profile not saved. Check your live password and try again.')
+            self.show_all()
+            return
+        try:
             self.child=subprocess.Popen(['/usr/bin/pkexec','/usr/bin/clr-installer-gui','--swupd-url=file:///home/update/www','--swupd-skip-optional'])
-        except (OSError,subprocess.CalledProcessError) as e:
-            self.show_all();self.summary.set_text('Cannot open the installer. Start from the Clean Linux live desktop. '+str(e));return
+        except OSError as e:
+            print('Disk installer launch failed:',e,file=sys.stderr)
+            self.summary.set_text('Profile saved. Disk setup could not start.')
+            self.show_all()
+            return
         self.hide()
         GLib.timeout_add(400,self.watch)
     def watch(self):
