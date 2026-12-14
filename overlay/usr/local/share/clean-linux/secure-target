@@ -3,7 +3,7 @@
 set -euo pipefail
 target=$(realpath -e "${1:?}")
 [[ "$target" != / && "$target" == /* ]]
-for dir in etc etc/gdm var var/lib var/lib/dbus usr usr/bin usr/share usr/share/clear; do
+for dir in etc etc/gdm etc/clear var var/lib var/lib/dbus usr usr/bin usr/share usr/share/clear; do
     [[ ! -L "$target/$dir" ]] || exit 1
 done
 [[ $(cat "$target/usr/share/clear/version") == 43800 ]]
@@ -30,3 +30,18 @@ fi
 # systemd creates a unique ID on first boot. Never follow absolute links outside the target.
 rm -f etc/machine-id var/lib/dbus/machine-id
 install -m 0444 /dev/null etc/machine-id
+
+# The signed 43800 offline cache carries the baseline set selected by
+# swupd os-install --path. Keep subsequent native bundle changes on it.
+# These switches affect package selection, not application CPU dispatch.
+if [[ ! -e etc/clean-linux/feed.json ]]; then
+    mkdir -p etc/clear
+    for marker in etc/clear/elf-replace-{avx512,avx2}; do
+        [[ ! -L "$marker" ]] || exit 1
+        if [[ -e "$marker" ]]; then
+            [[ -f "$marker" ]] || exit 1
+        else
+            (set -C; : > "$marker")
+        fi
+    done
+fi
