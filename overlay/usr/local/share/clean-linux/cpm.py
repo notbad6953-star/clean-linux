@@ -103,6 +103,8 @@ def system(action,*names):
     else:
         cache = Path("/var/lib/swupd")
         opts = ["--cachedir="+str(cache),"--url=file:///home/update/www"]
+        if not CACHE.is_dir():
+            opts.append("--certpath="+str(LOCAL.parent/"offline-root.pem"))
     if not all(NAME.fullmatch(n) for n in names):
         raise ValueError("Invalid bundle name")
     run("sudo","/usr/bin/swupd",action,*opts,*names)
