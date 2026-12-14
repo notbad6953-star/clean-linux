@@ -1,7 +1,12 @@
 # Inserted before switch_root in the private initramfs.
 # Use the initramfs tools. Never execute binaries from the writable overlay here.
 secure_live() {
-    local root=$1 hash
+    local root=$1 hash unit
+    # systemd 255 accepts a boolean here. Only edit the volatile live overlay.
+    unit="$root/usr/lib/systemd/system/pcscd.service"
+    if [[ -f "$unit" && ! -L "$unit" ]] && grep -qx 'PrivateUsers=identity' "$unit"; then
+        sed -i 's/^PrivateUsers=identity$/PrivateUsers=yes/' "$unit" || return 1
+    fi
     read -r hash < /live.hash || return 1
     [[ "$hash" =~ ^\$6\$[./a-zA-Z0-9]+\$[./a-zA-Z0-9]{86}$ ]] || return 1
     grep -q '^clrlinux::' "$root/etc/shadow" || return 1
