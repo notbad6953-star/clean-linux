@@ -3,7 +3,7 @@
 set -euo pipefail
 target=$(realpath -e "${1:?}")
 [[ "$target" != / && "$target" == /* ]]
-for dir in etc etc/gdm etc/clear var var/lib var/lib/dbus usr usr/bin usr/share usr/share/clear; do
+for dir in etc etc/systemd etc/systemd/system etc/clean-linux etc/gdm etc/clear var var/lib var/lib/dbus usr usr/bin usr/share usr/share/clear; do
     [[ ! -L "$target/$dir" ]] || exit 1
 done
 [[ $(cat "$target/usr/share/clear/version") == 43800 ]]
@@ -35,6 +35,17 @@ install -m 0444 /dev/null etc/machine-id
 # swupd os-install --path. Keep subsequent native bundle changes on it.
 # These switches affect package selection, not application CPU dispatch.
 if [[ ! -e etc/clean-linux/feed.json ]]; then
+    # Native timers bypass cpm's archive URL and certificate. Keep the
+    # offline cache intact and stop overdue checks against Intel's host.
+    mkdir -p etc/systemd/system
+    for unit in swupd-overdue.service swupd-update.timer swupd-update.service swupd-cleanup.timer swupd-cleanup.service; do
+        mask=etc/systemd/system/$unit
+        if [[ -L "$mask" ]]; then
+            [[ $(readlink "$mask") == /dev/null ]] || exit 1
+        else
+            ln -sT /dev/null "$mask"
+        fi
+    done
     mkdir -p etc/clear
     for marker in etc/clear/elf-replace-{avx512,avx2}; do
         [[ ! -L "$marker" ]] || exit 1
