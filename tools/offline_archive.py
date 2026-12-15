@@ -66,14 +66,14 @@ def _requirements(root, certificate, required):
         deps = {s.split()[1] for s in header.splitlines() if s.startswith("includes:")}
         objects = set()
         for entry in body.splitlines():
-            if not entry.startswith(("F", "L")):
+            if not entry.startswith(("F", "L", "D")):
                 continue
             flags, obj, _, _ = entry.split("\t", 3)
             if len(flags) != 4 or not re.fullmatch("[0-9a-f]{64}", obj):
                 raise ValueError(f"Invalid file record in {name}")
             # swupd os-install with a destination prefix selects SSE.
             if flags[2] in ".acdijkl":
-                objects.add(obj)
+                objects.add((obj, {"F": "-", "L": "l", "D": "d"}[flags[0]]))
             elif flags[2] not in "efghmnopqrtu":
                 raise ValueError(f"Unknown optimization flag in {name}")
         cached[name] = (deps, objects)
@@ -94,9 +94,10 @@ def _requirements(root, certificate, required):
 def check(root, certificate, required):
     count, used, needed = _requirements(root, certificate, required)
     staged = root / CACHE / "staged"
-    for obj in sorted(needed):
+    for obj, kind in sorted(needed):
         item = staged / obj
-        if not item.is_symlink() and not item.is_file():
+        actual = "l" if item.is_symlink() else "d" if item.is_dir() else "-" if item.is_file() else None
+        if kind != actual:
             raise ValueError(f"Missing baseline object {obj}")
     return count, used, len(needed)
 
@@ -124,13 +125,13 @@ def check_iso(iso, certificate, required, *, verify_objects=False):
     prefix = ("squashfs-root/" + CACHE + "/staged/").encode()
     with subprocess.Popen(args + ["-lln", image], stdout=subprocess.PIPE) as proc:
         for row in proc.stdout:
-            if prefix not in row or row[:1] not in (b"-", b"l"):
+            if prefix not in row or row[:1] not in (b"-", b"l", b"d"):
                 continue
             fields = row.split(maxsplit=5)
             if len(fields) == 6 and fields[5].startswith(prefix):
                 name = fields[5][len(prefix):].split(b" -> ", 1)[0].rstrip()
                 if re.fullmatch(b"[0-9a-f]{64}", name):
-                    needed.discard(name.decode("ascii"))
+                    needed.discard((name.decode("ascii"), chr(row[0])))
         if proc.wait():
             raise ValueError("Could not read the complete SquashFS listing")
     if needed:
