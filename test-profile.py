@@ -134,10 +134,13 @@ with tempfile.TemporaryDirectory() as tmp:
     staged = cache / "staged" / obj
     staged.parent.mkdir()
     staged.write_bytes(b"test")
+    directory = "6c27df6efcd6fc401ff1bc67c970b83eef115f6473db4fb9d57e5de317eba96e"
+    directory_record = staged.parent / directory
+    directory_record.mkdir()
     items = {
         "desktop": b"includes:\tvid.stab-lib\n\n",
         "vid.stab-lib": (
-            f"MANIFEST\t1\n\nF.a.\t{obj}\t43800\t/usr/lib/test\n"
+            f"MANIFEST\t1\n\nD...\t{directory}\t43800\t/usr\nF.a.\t{obj}\t43800\t/usr/lib/test\n"
             f"F.e.\t{variant}\t43800\t/usr/lib/test\n"
         ).encode(),
     }
@@ -156,7 +159,15 @@ with tempfile.TemporaryDirectory() as tmp:
     def verify():
         return archive.check(live, cert, ["desktop"])
 
-    case.assertEqual(verify(), (2, 2, 1))
+    case.assertEqual(verify(), (2, 2, 2))
+    directory_record.rmdir()
+    with case.assertRaisesRegex(ValueError, "Missing baseline object"):
+        verify()
+    directory_record.touch()
+    with case.assertRaisesRegex(ValueError, "Missing baseline object"):
+        verify()
+    directory_record.unlink()
+    directory_record.mkdir()
     with case.assertRaisesRegex(ValueError, "Missing required bundle"):
         archive.check(live, cert, ["missing"])
     staged.unlink()
@@ -183,7 +194,7 @@ from unittest.mock import MagicMock
 with patch.object(archive.subprocess, "check_output", return_value="File data lba: 0 , 42 , 2 , 4096 , '/images/rootfs.img'"), \
      patch.object(archive.subprocess, "run"), \
      patch.object(archive.subprocess, "Popen") as popen, \
-     patch.object(archive, "_requirements", side_effect=lambda *args: (2, 2, {obj})):
+     patch.object(archive, "_requirements", side_effect=lambda *args: (2, 2, {(obj, "l")})):
     proc = MagicMock()
     popen.return_value.__enter__.return_value = proc
     proc.wait.return_value = 0
