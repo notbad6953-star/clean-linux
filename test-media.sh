@@ -57,6 +57,15 @@ for n in 1 2; do
         echo '{}' > "$target/etc/clean-linux/feed.json"
     fi
     bash "$a/secure-target" "$target"
+    bash "$a/secure-target" "$target"
+    for unit in swupd-overdue.service swupd-{update,cleanup}.{timer,service}; do
+        mask=$target/etc/systemd/system/$unit
+        if [[ $n == 1 ]]; then
+            [[ $(readlink "$mask") == /dev/null ]]
+        else
+            [[ ! -L "$mask" && ! -e "$mask" ]]
+        fi
+    done
     for marker in "$target"/etc/clear/elf-replace-{avx512,avx2}; do
         if [[ $n == 1 ]]; then
             [[ -f "$marker" && ! -s "$marker" ]]
@@ -71,6 +80,12 @@ ln -s "$d/outside" "$root/etc/clear"
 if bash "$a/secure-target" "$root"; then exit 1; fi
 [[ ! -e "$d/outside" ]]
 unlink "$root/etc/clear"
+mkdir -p "$d/bad/etc/systemd" "$d/bad/usr/share/clear" "$d/external"
+echo 43800 > "$d/bad/usr/share/clear/version"
+ln -s "$d/external" "$d/bad/etc/systemd/system"
+if bash "$a/secure-target" "$d/bad"; then exit 1; fi
+[[ -z $(ls -A "$d/external") ]]
+echo 'Offline swupd service tests passed'
 echo 'Offline CPU selection tests passed'
 python3 tools/media-password.py "$d/recovery" --recovery > "$d/recovery.hash"
 bash rescue/authenticate "$d/recovery.hash" < "$d/recovery"
