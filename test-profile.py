@@ -199,3 +199,14 @@ with patch.object(archive.subprocess, "check_output", return_value="File data lb
     with case.assertRaisesRegex(ValueError, "complete SquashFS"):
         archive.check_iso(Path(__file__), cert, ["desktop"])
 print("ISO cache listing tests passed")
+
+from io import BytesIO
+
+record = f"{archive.CACHE}/staged/{obj} R 0 644 0 0 4 0 0\n".encode()
+stream = record + b"# START OF DATA - DO NOT MODIFY\n#\ntest"
+case.assertEqual(archive.verify_payload(BytesIO(stream)), (1, 4))
+for damaged in (stream[:-1], stream[:-1]+b"x", stream.replace(b" 644 ", b" 755 "),
+                stream+b"x", record+stream, stream.replace(b"4 0 0\n", b"4 1 0\n")):
+    with case.assertRaises(ValueError):
+        archive.verify_payload(BytesIO(damaged))
+print("Staged payload corruption tests passed")
