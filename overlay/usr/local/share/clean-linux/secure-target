@@ -1,0 +1,58 @@
+#!/bin/bash
+# Final checks on the freshly installed offline root only.
+set -euo pipefail
+target=$(realpath -e "${1:?}")
+[[ "$target" != / && "$target" == /* ]]
+for dir in etc etc/systemd etc/systemd/system etc/clean-linux etc/gdm etc/clear var var/lib var/lib/dbus usr usr/bin usr/share usr/share/clear; do
+    [[ ! -L "$target/$dir" ]] || exit 1
+done
+[[ $(cat "$target/usr/share/clear/version") == 43800 ]]
+[[ ! -d "$target/var/lib/clr-installer/offline-content" ]]
+cd "$target"
+for file in etc/passwd etc/shadow etc/group etc/gdm/custom.conf; do
+    [[ ! -L "$file" ]] || exit 1
+done
+for file in etc/passwd etc/shadow etc/group; do
+    [[ -f "$file" ]] || continue
+    awk -F: '
+        $1=="clrlinux" || ($1=="wheelnopw" && $4!="") ||
+        (FILENAME=="etc/shadow" && $2=="") ||
+        (FILENAME=="etc/passwd" && $4==12) {exit 1}
+    ' "$file" || { echo "Unsafe account configuration in $file" >&2; exit 1; }
+done
+if [[ -f etc/gdm/custom.conf ]]; then
+    sed -i -E '/^[[:space:]]*(AutomaticLogin|TimedLogin)(Enable)?[[:space:]]*=/d' etc/gdm/custom.conf
+fi
+if [[ -e usr/bin/Xorg || -L usr/bin/Xorg ]]; then
+    [[ -f usr/bin/Xorg && ! -L usr/bin/Xorg ]]
+    chmod 0755 usr/bin/Xorg
+fi
+# systemd creates a unique ID on first boot. Never follow absolute links outside the target.
+rm -f etc/machine-id var/lib/dbus/machine-id
+install -m 0444 /dev/null etc/machine-id
+
+# The signed 43800 offline cache carries the baseline set selected by
+# swupd os-install --path. Keep subsequent native bundle changes on it.
+# These switches affect package selection, not application CPU dispatch.
+if [[ ! -e etc/clean-linux/feed.json ]]; then
+    # Native timers bypass cpm's archive URL and certificate. Keep the
+    # offline cache intact and stop overdue checks against Intel's host.
+    mkdir -p etc/systemd/system
+    for unit in swupd-overdue.service swupd-update.timer swupd-update.service swupd-cleanup.timer swupd-cleanup.service; do
+        mask=etc/systemd/system/$unit
+        if [[ -L "$mask" ]]; then
+            [[ $(readlink "$mask") == /dev/null ]] || exit 1
+        else
+            ln -sT /dev/null "$mask"
+        fi
+    done
+    mkdir -p etc/clear
+    for marker in etc/clear/elf-replace-{avx512,avx2}; do
+        [[ ! -L "$marker" ]] || exit 1
+        if [[ -e "$marker" ]]; then
+            [[ -f "$marker" ]] || exit 1
+        else
+            (set -C; : > "$marker")
+        fi
+    done
+fi

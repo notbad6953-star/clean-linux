@@ -18,11 +18,21 @@ An independent desktop experiment built around the archived Clear Linux 43800 ba
 | Packages | [cpm](overlay/usr/local/share/clean-linux/cpm.py) and [signed native packages](overlay/usr/local/share/clean-linux/alpha/native.py) |
 | Gaming | [Frame time utility](repository/frames.c) and [run comparison](overlay/usr/local/share/clean-linux/alpha/compare.py) |
 
-The installer offers GNOME, KDE Plasma, Xfce, niri, MangoWM and a minimal profile. The tests exercise profile selection. Booting each desktop, GPU compatibility and Windows game performance need separate hardware validation.
+Firefox is available through Clean Linux Hello or `cpm install firefox` via Flathub on installed desktops. This requires internet access.
+
+The installer defaults to KDE Plasma. Xfce, Hyprland, niri and MangoWM are also available. Each desktop requires internet access. Minimal provides an offline text login. If the desktop download fails, sign in at the console and follow the retry instructions.
+
+GNOME is excluded from the installed session list. The regular live environment uses GDM. On QEMU standard VGA the live image starts an X11 installer after local password login instead. The kernel option `clean.safegraphics` selects that path manually. The tests exercise profile selection. Booting each desktop, GPU compatibility and Windows game performance need separate hardware validation.
+
+## Hyprland
+
+Choose **Hyprland** in the installer or in Clean Linux Hello. On an installed graphical system, you can also run `cpm desktop install hyprland`. Reboot and select Hyprland at login. Allow about 534 MiB of downloads and 2.13 GiB of disk space for the desktop packages, plus space for the Nix bootstrap and temporary files.
+
+**Super + Enter** opens Foot, **Super + Space** opens Fuzzel and **Super + Shift + E** exits. Use **Super + 1–9** to switch workspaces. To customize the [defaults](overlay/usr/local/share/clean-linux/desktops/hyprland.lua), copy them to `~/.config/hypr/hyprland.lua`. The launcher leaves existing user configuration in place.
 
 ## Run the tests
 
-Use a regular user on x86-64-v2 or newer Linux with Bash, Python 3.11+, GCC, static glibc development files and GnuPG. On Ubuntu 24.04 the relevant packages are `build-essential`, `python3` and `gnupg`.
+Use a regular user on x86-64-v2 or newer Linux with Bash, Python 3.11+, GCC, static glibc development files OpenSSL and GnuPG. On Ubuntu 24.04 the relevant packages are `build-essential`, `python3` `openssl` and `gnupg`.
 
 ```sh
 bash test.sh
@@ -32,6 +42,6 @@ The suite uses temporary installer profiles and a disposable signing key. It com
 
 ## Build scope
 
-The public checkout supports the tests above. Recreating the private ISO also requires the original Clean Linux 0.2 image and the 1.0 preview kit. Neither is published. [Build notes](BUILD.md) describe the boundary and the additional inputs.
+The public checkout supports the tests above. Building revised private media also requires the original Clean Linux 0.2 image and the 1.0 preview kit. Neither is published. [Build notes](BUILD.md) describe the boundary and the additional inputs.
 
 Clean Linux is independent of Intel. See [third-party and licensing notes](THIRD_PARTY.md) and [contribution guidelines](CONTRIBUTING.md).

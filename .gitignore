@@ -50,3 +50,6 @@ __pycache__/
 /overlay/usr/share/applications/firefox.desktop
 /repository/example/frame-*
 /security/su1/release/
+*.password
+*.hash
+*.iso.part*

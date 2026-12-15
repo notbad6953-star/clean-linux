@@ -2,7 +2,8 @@
 set -eu -o pipefail
 src=$(realpath "$1")
 dest=$(realpath -m "$2")
-test ! -e "$dest"
+test ! -e "$dest" && test ! -L "$dest" || exit 1
+umask 077
 here=$(cd "$(dirname "$0")"; pwd)
 k=7.3.4+deb13-amd64
 r=$(mktemp -d)
@@ -13,6 +14,10 @@ ln -s usr/bin bin; ln -s usr/bin sbin; ln -s usr/lib64 lib64; ln -s usr/lib lib
 cp -a "$src"/usr/{bin,lib64} usr/
 cp -a "$src/usr/lib/modules/$k" usr/lib/modules/
 cp "$here/init" init; chmod 755 init
+cp "$here/authenticate" authenticate
+test -x usr/bin/sha256sum
+python3 "$here/../tools/media-password.py" "$dest.password" --recovery > recovery.hash
+echo "Private recovery password saved to $dest.password" >&2
 printf 'root:x:0:0:root:/root:/bin/bash\n' >etc/passwd
 printf 'root:x:0:\n' >etc/group
 rm usr/lib/modules/"$k"/vmlinuz

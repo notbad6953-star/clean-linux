@@ -1,5 +1,4 @@
 init
-firefox.sfs
 overlay/usr/local/share/clean-linux/alpha/native.json
 overlay/usr/local/share/clean-linux/alpha/native.json.sig
 overlay/usr/local/share/clean-linux/catalog.json.gz
@@ -63,10 +62,4 @@ overlay/usr/local/share/clean-linux/su1/EXPAT-LICENSE
 overlay/usr/local/share/clean-linux/su1/PNG-LICENSE
 overlay/usr/local/share/clean-linux/su1/SU1.py
 overlay/usr/local/share/clean-linux/su1/SU1.py.sig
-overlay/usr/share/applications/firefox.desktop
 overlay/usr/share/flatpak/remotes.d/flathub.flatpakrepo
-overlay/usr/share/icons/hicolor/128x128/apps/firefox.png
-overlay/usr/share/icons/hicolor/16x16/apps/firefox.png
-overlay/usr/share/icons/hicolor/32x32/apps/firefox.png
-overlay/usr/share/icons/hicolor/48x48/apps/firefox.png
-overlay/usr/share/icons/hicolor/64x64/apps/firefox.png

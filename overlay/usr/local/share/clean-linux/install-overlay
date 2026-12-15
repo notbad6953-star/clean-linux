@@ -18,10 +18,12 @@ done
 install -m644 /etc/os-release "$target/etc/os-release.clean-linux"
 mv -Tf "$target/etc/os-release.clean-linux" "$target/etc/os-release"
 src=/usr/local/share/clean-linux
+# Keep the offline archive trust anchor separate from the system and HTTPS feed.
+install -m644 /usr/share/clear/update-ca/Swupd_Root.pem "$target$src/offline-root.pem"
 cp -a "$src/alpha" "$src/su1" "$target$src/"
 install -Dm644 /usr/share/applications/clean-settings.desktop "$target/usr/share/applications/clean-settings.desktop"
 install -d -m755 "$target$src/desktops"
-install -m644 "$src"/desktops/*.py "$src"/desktops/*.json "$src"/desktops/*.kdl "$src"/desktops/*.conf "$target$src/desktops/"
+install -m644 "$src"/desktops/*.py "$src"/desktops/*.json "$src"/desktops/*.lua "$src"/desktops/*.kdl "$src"/desktops/*.conf "$target$src/desktops/"
 install -m755 "$src/desktops/start" "$target$src/desktops/"
 install -d -m755 "$target/var/lib/clean-install"
 report="$target/var/lib/clean-install/result"
@@ -30,9 +32,13 @@ log="$target/var/lib/clean-install/install.log"
 chmod 644 "$report"
 touch "$log"
 chmod 600 "$log"
-choice=gnome
+if test -f "$src/su2.sha256"; then
+    /bin/bash "$src/apply-su2" "$target" >> "$log" 2>&1 || { echo "SU2 failed" >> "$report"; exit 1; }
+    echo "SU2 applied" >> "$report"
+fi
+choice=plasma
 if test -r /run/clean-install-choice; then choice=$(cat /run/clean-install-choice); fi
-case "$choice" in minimal|gnome|plasma|niri|mango|xfce) ;; *) choice=gnome ;; esac
+case "$choice" in minimal|plasma|niri|hyprland|mango|xfce) ;; *) echo 'Invalid desktop selection' >&2; exit 1 ;; esac
 echo "selected $choice" >> "$report"
 if test "$choice" != minimal; then
     if ! /bin/bash "$src/desktop-install" "$target" >> "$log" 2>&1; then
@@ -49,20 +55,20 @@ else
     exit 1
 fi
 if test -f /run/clean-install-packs; then install -m644 /run/clean-install-packs "$target/var/lib/clean-install/packs"; fi
-if test "$choice" = minimal; then
-    mkdir -p "$target/etc/systemd/system"
-    ln -sfn /usr/lib/systemd/system/multi-user.target "$target/etc/systemd/system/default.target"
-elif test "$choice" != gnome; then
+if test "$choice" != minimal; then
     echo "Installing $choice with Clean Package Manager"
     if "$src/desktop-target" "$target" "$choice" >> "$log" 2>&1; then
         echo "installed $choice" >> "$report"
-        /usr/bin/python3 -I "$src/finish.py" "$target" "$choice" >> "$log" 2>&1 || echo "select at login" >> "$report"
     else
         echo "retry $choice" >> "$report"
-        echo "Desktop download incomplete. Use Clean Linux Hello to retry."
+        echo "Desktop download incomplete. At the text login run sudo cpm desktop install $choice and reboot."
+        choice=retry-$choice
     fi
 fi
+/usr/bin/python3 -I "$src/finish.py" "$target" "$choice" >> "$log" 2>&1
 if test "$choice" = minimal || { ! test -s /run/clean-install-packs || ! grep -q '[a-z]' /run/clean-install-packs; }; then
     rm -f "$target/usr/share/xdg/autostart/clean-linux-hello.desktop"
 fi
+/bin/bash "$src/secure-target" "$target" >> "$log" 2>&1 || { echo "security checks failed" >> "$report"; exit 1; }
+echo "target identity and privilege checks passed" >> "$report"
 cat "$report"

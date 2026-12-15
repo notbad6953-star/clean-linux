@@ -4,9 +4,20 @@ import os,subprocess,hashlib,json,sys,shutil,tempfile,tarfile,fcntl
 sys.path.insert(0,str(P(__file__).resolve().parent))
 from expand import expand
 here=P(__file__).resolve().parent
-index=json.loads((here/'packages.json').read_text())
+raw_index=(here/'packages.json').read_bytes()
+index=json.loads(raw_index)
+
+def verify_snapshot(now):
+    record=json.loads((here/'validity.json').read_text())
+    if hashlib.sha256(raw_index).hexdigest()!=record['sha256']:
+        raise ValueError('Kernel package index changed')
+    if not record['start'] <= now < record['end']:
+        raise ValueError('Kernel and firmware snapshot outside signed validity interval. Check clock or refresh signed metadata.')
+
 K='7.3.4+deb13-amd64'
 def get(name,directory,cache):
+    import time
+    verify_snapshot(time.time())
     item=index[name]
     download=cache/(name+'.deb')
     if not download.exists():

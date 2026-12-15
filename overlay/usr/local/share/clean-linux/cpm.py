@@ -86,7 +86,7 @@ def rollback():
 def system(action,*names):
     if CACHE.is_dir() and action in {"bundle-add","bundle-remove"}:
         print("Live session. Applying this selection to the next installation.",flush=True)
-        run("sudo","/usr/bin/python3",str(LOCAL.parent/"selection.py"),action,*names)
+        run("pkexec","/usr/bin/python3","-I",str(LOCAL.parent/"selection.py"),action,*names)
         return True
     if not FEED.exists() and action in {"bundle-add","bundle-remove"}:
         unsupported = set(names) - catalog().keys()
@@ -103,6 +103,8 @@ def system(action,*names):
     else:
         cache = Path("/var/lib/swupd")
         opts = ["--cachedir="+str(cache),"--url=file:///home/update/www"]
+        if not CACHE.is_dir():
+            opts.append("--certpath="+str(LOCAL.parent/"offline-root.pem"))
     if not all(NAME.fullmatch(n) for n in names):
         raise ValueError("Invalid bundle name")
     run("sudo","/usr/bin/swupd",action,*opts,*names)

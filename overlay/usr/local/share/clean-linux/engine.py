@@ -11,6 +11,7 @@ FRAME_LIMITS = (0, 30, 40, 45, 60, 72, 75, 90, 120, 144, 165, 240)
 STEAM = "com.valvesoftware.Steam"
 BOTTLES = "com.usebottles.bottles"
 PACKS = {
+    "Browser": ("Install Firefox from Flathub for this user.", [("Firefox", "org.mozilla.firefox")]),
     "Terminal": ("KDE terminal for non-Plasma sessions.", [("Konsole", "org.kde.konsole")]),
     "Proton tools": ("Install and manage Proton-GE with ProtonPlus.", [("ProtonPlus", "com.vysp3r.ProtonPlus")]),
     "Steam gaming": ("Steam and Valve’s Proton for Windows games in your library.", [("Steam", STEAM)]),

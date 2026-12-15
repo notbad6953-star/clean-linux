@@ -1,0 +1,34 @@
+#!/bin/bash
+# For offline installation only. Never change the running host.
+set -euo pipefail
+root=$(realpath -e "${1:?installed root}")
+[[ "$root" != / && "$root" == /* ]]
+manifest=/usr/local/share/clean-linux/su2.sha256
+[[ -s "$manifest" && $(cat "$root/usr/share/clear/version") == 43800 ]]
+cd /
+sha256sum --strict -c "$manifest"
+while read -r hash path; do
+    [[ $hash =~ ^[a-f0-9]{64}$ && $path == usr/* && $path != *..* ]]
+    dest="$root/$path"
+    [[ $(realpath -m "$dest") == "$dest" && ! -L "$dest" ]]
+    mode=755
+    if [[ $path == usr/share/doc/* ]]; then mode=644; fi
+    install -D -o 0 -g 0 -m "$mode" "/$path" "$dest"
+done < "$manifest"
+for path in usr/lib/ssl usr/lib64; do
+    [[ $(realpath -m "$root/$path") == "$root/$path" ]]
+    install -d -m755 "$root/$path"
+done
+ln -sfnT libcurl.so.4.8.0 "$root/usr/lib64/libcurl.so.4"
+ln -sfnT /var/cache/ca-certs/anchors "$root/usr/lib/ssl/certs"
+ln -sfnT /var/cache/ca-certs/anchors/ca-certificates.crt "$root/usr/lib/ssl/cert.pem"
+ln -sfnT /usr/share/defaults/ssl/openssl.cnf "$root/usr/lib/ssl/openssl.cnf"
+(cd "$root"; sha256sum --strict -c "$manifest")
+# Validate against installed libraries before enabling privilege.
+for program in sudo curl; do
+    chroot "$root" /usr/bin/"$program" --version
+done
+chroot "$root" /usr/bin/openssl version
+[[ $(stat -c %u:%g "$root/usr/bin/sudo") == 0:0 ]]
+chmod 4755 "$root/usr/bin/sudo"
+install -m644 "$manifest" "$root$manifest"

@@ -14,6 +14,10 @@ export PS1='clean-rescue # '
 echo
 echo '     CLEAN LINUX     /     RECOVERY     0.3 alpha'
 uname -r
+if ! /bin/bash /authenticate /recovery.hash </dev/console >/dev/console 2>&1; then
+    echo 'Recovery locked. Restart to try again.'
+    while :; do sleep 60; done
+fi
 echo 'Offline root shell. No disks are mounted automatically.'
 echo 'Inspect disks with lsblk -f. Mount a filesystem read-only under /mnt.'
 echo 'Use btrfs, cryptsetup, rsync or chroot. Exit to restart after unmounting.'

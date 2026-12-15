@@ -1,7 +1,7 @@
 import configparser,os,re,sys
 from pathlib import Path
 def set_session(root,key):
-    if key not in ('plasma','niri','mango','xfce'):raise ValueError(key)
+    if key not in ('plasma','niri','hyprland','mango','xfce'):raise ValueError(key)
     session='clean-'+key
     where='xsessions' if key=='xfce' else 'wayland-sessions'
     if not (root/'usr/share'/where/(session+'.desktop')).is_file():raise ValueError('Unregistered session')
@@ -23,4 +23,41 @@ def set_session(root,key):
             os.fchmod(out.fileno(),0o600)
             cfg.write(out,space_around_delimiters=False)
         tmp.replace(file)
-if __name__=='__main__':set_session(Path(sys.argv[1]),sys.argv[2])
+
+def finish(root, key):
+    root = root.resolve(strict=True)
+    if root == Path('/') or (root/'usr/share/clear/version').read_text().strip() != '43800':
+        raise ValueError('Expected an installed 43800 root')
+    retry = key.startswith('retry-')
+    if retry:
+        requested = key.removeprefix('retry-')
+        if requested not in ('plasma','niri','hyprland','mango','xfce'):
+            raise ValueError('Invalid retry profile')
+    elif key != 'minimal':
+        set_session(root, key)
+    # Keep GDM greeter components. Do not expose the base desktop as a user session.
+    for folder in ('xsessions', 'wayland-sessions'):
+        directory = root/'usr/share'/folder
+        if directory.resolve() != directory:
+            raise ValueError('Unexpected session directory link')
+        for entry in directory.glob('gnome*.desktop'):
+            entry.unlink()
+    if retry or key == 'minimal':
+        system = root/'etc/systemd/system'
+        if system.resolve() != system:
+            raise ValueError('Unexpected systemd directory link')
+        system.mkdir(parents=True, exist_ok=True)
+        if retry:
+            message = root/'etc/issue.d'
+            if message.resolve() != message:
+                raise ValueError('Unexpected issue directory link')
+            message.mkdir(parents=True, exist_ok=True)
+            with (message/'clean-desktop.issue').open('x') as out:
+                out.write(f'Connect to the internet, sign in and run sudo cpm desktop install {requested}, then reboot.\n')
+        link = system/'default.target'
+        link.unlink(missing_ok=True)
+        link.symlink_to('/usr/lib/systemd/system/multi-user.target')
+
+
+if __name__=='__main__':
+    finish(Path(sys.argv[1]), sys.argv[2])

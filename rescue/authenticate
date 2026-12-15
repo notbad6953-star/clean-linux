@@ -1,0 +1,14 @@
+#!/bin/bash
+# The verifier is built from a random 192-bit secret, never a user-chosen PIN.
+set -eu
+read -r expected < "${1:?}"
+[[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 1
+for attempt in 1 2 3; do
+    IFS= read -rs -t 90 -p 'Recovery password: ' password || exit 1
+    echo
+    digest=$(printf '%s' "$password" | sha256sum)
+    unset password
+    if [[ ${digest%% *} == "$expected" ]]; then exit 0; fi
+    sleep 2
+done
+exit 1
