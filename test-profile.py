@@ -105,3 +105,74 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(cpm, "run") as run, patc
     assert cpm.system("bundle-add", "os-core")
     assert run.call_args.args[0] == "pkexec"
 print("Offline trust selection passed")
+
+
+# Exercise CMS verification with disposable fixtures and a dotted bundle name.
+import hashlib
+import subprocess
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
+import offline_archive as archive
+
+with tempfile.TemporaryDirectory() as tmp:
+    case = unittest.TestCase()
+    work = Path(tmp)
+    live = work / "live"
+    cert, key = work / "trust.pem", work / "test.key"
+    subprocess.run(["openssl", "req", "-new", "-x509", "-newkey", "rsa:2048",
+                    "-nodes", "-days", "1", "-subj", "/CN=Disposable test archive",
+                    "-keyout", key, "-out", cert], check=True, stderr=subprocess.PIPE)
+    installed = live / "usr/share/clear/update-ca/Swupd_Root.pem"
+    installed.parent.mkdir(parents=True)
+    installed.write_bytes(cert.read_bytes())
+    cache = live / archive.CACHE
+    folder = cache / "manifest/43800"
+    folder.mkdir(parents=True)
+    obj = archive.digest(b"test")
+    variant = hashlib.sha256(b"optional").hexdigest()
+    staged = cache / "staged" / obj
+    staged.parent.mkdir()
+    staged.write_bytes(b"test")
+    items = {
+        "desktop": b"includes:\tvid.stab-lib\n\n",
+        "vid.stab-lib": (
+            f"MANIFEST\t1\n\nF.a.\t{obj}\t43800\t/usr/lib/test\n"
+            f"F.e.\t{variant}\t43800\t/usr/lib/test\n"
+        ).encode(),
+    }
+    rows = []
+    for name, data in items.items():
+        sha = archive.digest(data)
+        (folder / ("Manifest." + name)).write_bytes(data)
+        (folder / ("Manifest." + name + "." + sha)).write_bytes(data)
+        rows.append(f"M...\t{sha}\t43800\t{name}\n")
+    index = folder / "Manifest.MoM"
+    index.write_text("".join(rows))
+    subprocess.run(["openssl", "cms", "-sign", "-binary", "-nodetach",
+                    "-in", index, "-signer", cert, "-inkey", key, "-outform", "DER",
+                    "-out", folder / "Manifest.MoM.sig"], check=True)
+
+    def verify():
+        return archive.check(live, cert, ["desktop"])
+
+    case.assertEqual(verify(), (2, 2, 1))
+    with case.assertRaisesRegex(ValueError, "Missing required bundle"):
+        archive.check(live, cert, ["missing"])
+    staged.unlink()
+    with case.assertRaisesRegex(ValueError, "Missing baseline object"):
+        verify()
+    staged.write_bytes(b"test")
+    peer = next(folder.glob("Manifest.vid.stab-lib.*"))
+    peer.write_bytes(b"corrupt")
+    with case.assertRaisesRegex(ValueError, "companion"):
+        verify()
+    peer.write_bytes(items["vid.stab-lib"])
+    index.write_text("changed")
+    with case.assertRaisesRegex(ValueError, "Signed index"):
+        verify()
+    index.write_text("".join(rows))
+    (folder / "Manifest.MoM.sig").write_bytes(b"invalid CMS")
+    with case.assertRaises(subprocess.CalledProcessError):
+        verify()
+print("Offline archive signature and dependency tests passed")
