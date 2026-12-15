@@ -4,8 +4,8 @@ Run with Python 3.10+ and OpenSSL 3. Pass the mounted root, a separately
 trusted archive certificate and the required bundle names.
 Use --iso with xorriso and unsquashfs to check an unmounted image.
 Run untrusted media in an isolated disposable VM. The index can
-contain more bundles than are present locally. This checks manifest integrity
-and baseline file availability, not staged file contents or licensing.
+contain more bundles than are present locally. By default only manifests and baseline object availability are checked.
+Add --verify-objects to check contents. Licensing requires separate review.
 """
 import argparse
 import hashlib
@@ -101,7 +101,7 @@ def check(root, certificate, required):
     return count, used, len(needed)
 
 
-def check_iso(iso, certificate, required):
+def check_iso(iso, certificate, required, *, verify_objects=False):
     """Inspect trusted media without mounting it or unpacking the entire cache."""
     image = iso.resolve(strict=True)
     result = subprocess.check_output([
@@ -135,15 +135,87 @@ def check_iso(iso, certificate, required):
             raise ValueError("Could not read the complete SquashFS listing")
     if needed:
         raise ValueError(f"{len(needed)} missing baseline objects including {min(needed)}")
+    if verify_objects:
+        with subprocess.Popen(args + ["-pf", "-", image, CACHE + "/staged"],
+                              stdout=subprocess.PIPE) as proc:
+            verify_payload(proc.stdout)
+            if proc.wait():
+                raise ValueError("Could not stream the complete payload")
     return count, used, total
+
+
+def verify_payload(stream):
+    """Verify a staged-only unsquashfs -pf stream, including metadata in swupd hashes."""
+    prefix = (CACHE + "/staged/").encode()
+    work = []
+    seen = set()
+
+    def hasher(mode, uid, gid, size):
+        meta = struct.pack("<5Q", mode, uid, gid, 0, size)
+        key = hmac.digest(meta, b"", "sha256").hex().encode()
+        return hmac.new(key, digestmod="sha256")
+
+    for line in stream:
+        if line == b"# START OF DATA - DO NOT MODIFY\n":
+            if stream.readline() != b"#\n":
+                raise ValueError("Bad SquashFS data separator")
+            break
+        if not line.startswith(prefix):
+            continue
+        path, kind, _, perm, uid, gid, *tail = line.rstrip(b"\n").split(b" ", 6)
+        name = path[len(prefix):].decode("ascii")
+        if name in seen or not re.fullmatch("[0-9a-f]{64}", name):
+            raise ValueError("Invalid or duplicate staged path")
+        seen.add(name)
+        if kind == b"R":
+            size, offset, _ = map(int, tail[0].split())
+            if size < 0 or offset < 0:
+                raise ValueError("Negative object size or offset")
+            work.append((offset, name, int(perm, 8) | 0o100000, int(uid), int(gid), size))
+        elif kind in (b"S", b"D"):
+            data = tail[0] if kind == b"S" else b"DIRECTORY"
+            mode = 0 if kind == b"S" else int(perm, 8) | 0o40000
+            check = hasher(mode, int(uid), int(gid), len(data) if kind == b"S" else 0)
+            check.update(data)
+            if check.hexdigest() != name:
+                raise ValueError(f"Staged metadata mismatch for {name}")
+        else:
+            raise ValueError(f"Unsupported object type {kind!r}")
+    else:
+        raise ValueError("Missing SquashFS data")
+    pos = 0
+    for offset, name, mode, uid, gid, size in work:
+        if offset != pos:
+            raise ValueError(f"Unexpected object offset for {name}")
+        check = hasher(mode, uid, gid, size)
+        while size:
+            block = stream.read(min(size, 1024 * 1024))
+            if not block:
+                raise ValueError(f"Truncated object {name}")
+            check.update(block)
+            size -= len(block)
+            pos += len(block)
+        if check.hexdigest() != name:
+            raise ValueError(f"Staged content mismatch for {name}")
+    if not work or stream.read(1):
+        raise ValueError("Unexpected stream length")
+    return len(seen), pos
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--iso", action="store_true", help="Read an ISO instead of a mounted root")
+    parser.add_argument("--verify-objects", action="store_true",
+                        help="Also stream and hash every staged object in an ISO")
     parser.add_argument("root", type=Path)
     parser.add_argument("certificate", type=Path)
     parser.add_argument("bundles", nargs="+")
     args = parser.parse_args()
-    print("Cached manifests, required bundles, baseline objects",
-          *(check_iso if args.iso else check)(args.root, args.certificate, args.bundles))
+    if args.iso:
+        result = check_iso(args.root, args.certificate, args.bundles,
+                           verify_objects=args.verify_objects)
+    elif args.verify_objects:
+        parser.error("--verify-objects requires --iso")
+    else:
+        result = check(args.root, args.certificate, args.bundles)
+    print("Cached manifests, required bundles, baseline objects", *result)
