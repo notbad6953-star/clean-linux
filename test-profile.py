@@ -176,3 +176,26 @@ with tempfile.TemporaryDirectory() as tmp:
     with case.assertRaises(subprocess.CalledProcessError):
         verify()
 print("Offline archive signature and dependency tests passed")
+
+# Exercise the listing parser without requiring an ISO builder in CI.
+from unittest.mock import MagicMock
+
+with patch.object(archive.subprocess, "check_output", return_value="File data lba: 0 , 42 , 2 , 4096 , '/images/rootfs.img'"), \
+     patch.object(archive.subprocess, "run"), \
+     patch.object(archive.subprocess, "Popen") as popen, \
+     patch.object(archive, "_requirements", side_effect=lambda *args: (2, 2, {obj})):
+    proc = MagicMock()
+    popen.return_value.__enter__.return_value = proc
+    proc.wait.return_value = 0
+    prefix = f"squashfs-root/{archive.CACHE}/staged/"
+    line = f"lrwxrwxrwx 0/0 1 2026-01-01 00:00 {prefix}{obj} -> ../example\n".encode()
+    proc.stdout = [line]
+    case.assertEqual(archive.check_iso(Path(__file__), cert, ["desktop"]), (2, 2, 1))
+    proc.stdout = [line.replace(b"staged/", b"other/")]
+    with case.assertRaisesRegex(ValueError, "missing baseline"):
+        archive.check_iso(Path(__file__), cert, ["desktop"])
+    proc.stdout = [line]
+    proc.wait.return_value = 1
+    with case.assertRaisesRegex(ValueError, "complete SquashFS"):
+        archive.check_iso(Path(__file__), cert, ["desktop"])
+print("ISO cache listing tests passed")
